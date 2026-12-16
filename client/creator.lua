@@ -1,0 +1,410 @@
+-- /garagecreator: build and edit garages in game (admins). Everything is an ox_lib / Lation menu; zones are drawn
+-- live: a box that follows you (arrow keys size it, Q/E turn it) or a poly you walk around (E drops a corner).
+-- Nothing is saved until you press Save; the server checks the garage and syncs it to every player.
+Creator = {}
+
+local drawing = nil  -- the draft being drawn on screen
+local tool = nil     -- 'box' | 'poly' while a zone tool runs
+
+local TYPES = { { value = 'public', label = 'Public' }, { value = 'job', label = 'Job' }, { value = 'gang', label = 'Gang' }, { value = 'depot', label = 'Depot / impound' } }
+local VTYPES = { { value = 'car', label = 'Cars & bikes' }, { value = 'air', label = 'Aircraft' }, { value = 'sea', label = 'Boats' } }
+
+-- Controls
+local C = { ENTER = 191, BACK = 194, E = 38, Q = 44, UP = 172, DOWN = 173, LEFT = 174, RIGHT = 175, PGUP = 10, PGDN = 11, SHIFT = 21 }
+
+---------------------------------------------------------------------------------------------------
+-- Drawing
+---------------------------------------------------------------------------------------------------
+local function line(a, b, r, g, bl) DrawLine(a.x, a.y, a.z, b.x, b.y, b.z, r, g, bl, 255) end
+
+local function boxCorners(zone)
+    local c, s = zone.coords, zone.size
+    local rad = math.rad(zone.rotation or 0.0)
+    local cs, sn = math.cos(rad), math.sin(rad)
+    local out = {}
+    for i, p in ipairs({ { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } }) do
+        local lx, ly = p[1] * s.x / 2, p[2] * s.y / 2
+        out[i] = vec2(c.x + lx * cs - ly * sn, c.y + lx * sn + ly * cs)
+    end
+    return out, c.z - s.z / 2, c.z + s.z / 2
+end
+
+local function drawZone(zone, extra)
+    if not zone then return end
+    local pts, lo, hi = {}, nil, nil
+    if zone.kind == 'poly' then
+        local half = (zone.thickness or Config.Creator.zoneHeight) / 2
+        local all = {}
+        for i, p in ipairs(zone.points) do all[i] = p end
+        if extra then all[#all + 1] = extra end
+        for i, p in ipairs(all) do pts[i] = { p = vec2(p.x, p.y), lo = p.z - half, hi = p.z + half } end
+    else
+        local corners
+        corners, lo, hi = boxCorners(zone)
+        for i, p in ipairs(corners) do pts[i] = { p = p, lo = lo, hi = hi } end
+    end
+    local n = #pts
+    for i = 1, n do
+        local a, b = pts[i], pts[i % n + 1]
+        if n > 1 then
+            line(vec3(a.p.x, a.p.y, a.lo), vec3(b.p.x, b.p.y, b.lo), 255, 140, 0)
+            line(vec3(a.p.x, a.p.y, a.hi), vec3(b.p.x, b.p.y, b.hi), 255, 140, 0)
+        end
+        line(vec3(a.p.x, a.p.y, a.lo), vec3(a.p.x, a.p.y, a.hi), 255, 60, 0)
+    end
+end
+
+local function drawSpawns(spawns)
+    for i, s in ipairs(spawns or {}) do
+        DrawMarker(36, s.x, s.y, s.z + 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, s.w + 180.0, 1.5, 1.5, 1.5, 60, 200, 255, 180, false, false, 2, false, nil, nil, false)
+        local r = math.rad(s.w)
+        line(vec3(s.x, s.y, s.z + 0.1), vec3(s.x - math.sin(r) * 3.0, s.y + math.cos(r) * 3.0, s.z + 0.1), 60, 200, 255)
+        if i == 1 then DrawMarker(2, s.x, s.y, s.z + 1.8, 0, 0, 0, 0, 180.0, 0, 0.4, 0.4, 0.4, 60, 200, 255, 200, true, true, 2, false, nil, nil, false) end
+    end
+end
+
+local function startDrawing(draft)
+    if drawing then drawing = draft return end
+    drawing = draft
+    CreateThread(function()
+        while drawing do
+            if not tool then
+                drawZone(drawing.zone)
+                drawSpawns(drawing.spawns)
+                local c = drawing.zone and BG.zoneCenter(drawing.zone)
+                if c and #(GetEntityCoords(cache.ped) - c) > 400.0 then drawing = nil end
+            end
+            Wait(0)
+        end
+    end)
+end
+
+local function stopDrawing() drawing = nil end
+
+---------------------------------------------------------------------------------------------------
+-- Zone tools
+---------------------------------------------------------------------------------------------------
+local function disableControls()
+    for _, c in pairs(C) do DisableControlAction(0, c, true) end
+    DisableControlAction(0, 200, true) -- pause menu
+end
+
+local function groundZ()
+    local p = GetEntityCoords(cache.ped)
+    return vec3(p.x, p.y, p.z - 0.95)
+end
+
+--- Box that follows you. Returns the zone or nil (cancelled).
+local function boxTool(draft)
+    local def = Config.Creator.boxSize[draft.vehicleType] or 12.0
+    local old = draft.zone and draft.zone.kind == 'box' and draft.zone
+    local size = old and vec3(old.size.x, old.size.y, old.size.z) or vec3(def, def, Config.Creator.zoneHeight)
+    local rot = old and old.rotation or GetEntityHeading(cache.ped)
+    tool = 'box'
+    Menu.busy = true
+    UI.textUI(T('box_help'))
+    local result
+    while true do
+        disableControls()
+        local fast = IsDisabledControlPressed(0, C.SHIFT) and 4 or 1
+        local step = 0.05 * fast
+        if IsDisabledControlPressed(0, C.UP) then size = vec3(size.x, size.y + step, size.z) end
+        if IsDisabledControlPressed(0, C.DOWN) then size = vec3(size.x, math.max(1.0, size.y - step), size.z) end
+        if IsDisabledControlPressed(0, C.RIGHT) then size = vec3(size.x + step, size.y, size.z) end
+        if IsDisabledControlPressed(0, C.LEFT) then size = vec3(math.max(1.0, size.x - step), size.y, size.z) end
+        if IsDisabledControlPressed(0, C.PGUP) then size = vec3(size.x, size.y, size.z + step) end
+        if IsDisabledControlPressed(0, C.PGDN) then size = vec3(size.x, size.y, math.max(1.0, size.z - step)) end
+        if IsDisabledControlPressed(0, C.Q) then rot = (rot + 0.5 * fast) % 360 end
+        if IsDisabledControlPressed(0, C.E) then rot = (rot - 0.5 * fast) % 360 end
+        local g = groundZ()
+        local zone = { kind = 'box', coords = vec3(g.x, g.y, g.z + size.z / 2 - 1.0), size = size, rotation = rot }
+        drawZone(zone)
+        drawSpawns(draft.spawns)
+        if IsDisabledControlJustPressed(0, C.ENTER) then result = zone break end
+        if IsDisabledControlJustPressed(0, C.BACK) then break end
+        Wait(0)
+    end
+    UI.textUI(false)
+    tool = nil
+    Menu.busy = false
+    if result then
+        result.coords = vec3(BG.round(result.coords.x), BG.round(result.coords.y), BG.round(result.coords.z))
+        result.size = vec3(BG.round(result.size.x), BG.round(result.size.y), BG.round(result.size.z))
+        result.rotation = BG.round(result.rotation)
+    end
+    return result
+end
+
+--- Walk around the area, E drops a corner. Returns the zone or nil.
+local function polyTool(draft)
+    local points = {}
+    local thickness = (draft.zone and draft.zone.thickness) or Config.Creator.zoneHeight
+    tool = 'poly'
+    Menu.busy = true
+    UI.textUI(T('poly_help'))
+    local result
+    while true do
+        disableControls()
+        local here = groundZ()
+        if IsDisabledControlJustPressed(0, C.E) then points[#points + 1] = vec3(BG.round(here.x), BG.round(here.y), BG.round(here.z + thickness / 2 - 1.0)) end
+        if IsDisabledControlPressed(0, C.PGUP) then thickness = thickness + 0.05 end
+        if IsDisabledControlPressed(0, C.PGDN) then thickness = math.max(1.0, thickness - 0.05) end
+        if IsDisabledControlJustPressed(0, C.BACK) then
+            if #points == 0 then break end
+            points[#points] = nil
+        end
+        if IsDisabledControlJustPressed(0, C.ENTER) then
+            if #points >= 3 then result = { kind = 'poly', points = points, thickness = BG.round(thickness) } break end
+            BG.notify('poly_need3', 'error')
+        end
+        drawZone({ kind = 'poly', points = points, thickness = thickness }, vec3(here.x, here.y, here.z + thickness / 2 - 1.0))
+        drawSpawns(draft.spawns)
+        Wait(0)
+    end
+    UI.textUI(false)
+    tool = nil
+    Menu.busy = false
+    return result
+end
+
+---------------------------------------------------------------------------------------------------
+-- Menus
+---------------------------------------------------------------------------------------------------
+local function groupOptions(kind)
+    local ok, list = pcall(function() return kind == 'job' and exports.qbx_core:GetJobs() or exports.qbx_core:GetGangs() end)
+    local out = {}
+    for name, data in pairs(ok and list or {}) do out[#out + 1] = { value = name, label = ('%s (%s)'):format(data.label or name, name) } end
+    table.sort(out, function(a, b) return a.label < b.label end)
+    return out
+end
+
+local function copy(t)
+    if type(t) ~= 'table' then return t end
+    if type(t) == 'vector3' or type(t) == 'vector4' then return t end
+    local o = {}
+    for k, v in pairs(t) do o[k] = copy(v) end
+    return o
+end
+
+local edit -- forward
+
+local function detailsInput(draft, oldId)
+    local jobs, gangs = groupOptions('job'), groupOptions('gang')
+    local rows = {
+        { type = 'input', label = T('c_label'), default = draft.label, required = true, max = 60 },
+        { type = 'input', label = T('c_id'), description = T('c_id_desc'), default = draft.id, max = 48 },
+        { type = 'select', label = T('c_type'), options = TYPES, default = draft.type, required = true },
+        { type = 'select', label = T('c_vtype'), options = VTYPES, default = draft.vehicleType, required = true },
+        #jobs > 0 and { type = 'select', label = T('c_job'), options = jobs, default = draft.job, clearable = true, searchable = true }
+            or { type = 'input', label = T('c_job'), default = draft.job },
+        #gangs > 0 and { type = 'select', label = T('c_gang'), options = gangs, default = draft.gang, clearable = true, searchable = true }
+            or { type = 'input', label = T('c_gang'), default = draft.gang },
+        { type = 'number', label = T('c_grade'), default = draft.minGrade or 0, min = 0 },
+        { type = 'checkbox', label = T('c_duty'), checked = draft.requireDuty },
+        { type = 'checkbox', label = T('c_shared'), checked = draft.shared },
+        { type = 'checkbox', label = T('c_enabled'), checked = draft.enabled ~= false },
+    }
+    local r = UI.input(T('c_details'), rows)
+    if r then
+        draft.label = r[1]
+        draft.id = (r[2] and r[2] ~= '') and BG.slug(r[2]) or BG.slug(r[1])
+        draft.type, draft.vehicleType = r[3], r[4]
+        draft.job = draft.type == 'job' and r[5] ~= '' and r[5] or nil
+        draft.gang = draft.type == 'gang' and r[6] ~= '' and r[6] or nil
+        draft.minGrade = tonumber(r[7]) or 0
+        draft.requireDuty, draft.shared, draft.enabled = r[8] == true, r[9] == true, r[10] == true
+        if not draft.blip then
+            local b = Config.Creator.blip[draft.type == 'depot' and 'depot' or draft.vehicleType]
+            draft.blip = { enabled = draft.type == 'public' or draft.type == 'depot', sprite = b.sprite, color = b.color, scale = b.scale }
+        end
+    end
+    edit(draft, oldId)
+end
+
+local function blipInput(draft, oldId)
+    local b = draft.blip or {}
+    local r = UI.input(T('c_blip'), {
+        { type = 'checkbox', label = T('c_blip_on'), checked = b.enabled ~= false },
+        { type = 'number', label = T('c_blip_sprite'), description = 'docs.fivem.net/docs/game-references/blips', default = b.sprite or 357, min = 1 },
+        { type = 'number', label = T('c_blip_color'), default = b.color or 3, min = 0 },
+        { type = 'number', label = T('c_blip_scale'), default = b.scale or 0.7, min = 0.1, max = 2.0, precision = 2 },
+    })
+    if r then draft.blip = { enabled = r[1] == true, sprite = tonumber(r[2]), color = tonumber(r[3]), scale = tonumber(r[4]) } end
+    edit(draft, oldId)
+end
+
+local function spawnsMenu(draft, oldId)
+    local opts = {
+        { title = T('c_spawn_add'), description = T('c_spawn_add_desc'), icon = 'plus', onSelect = function()
+            local e = cache.vehicle or cache.ped
+            local p = GetEntityCoords(e)
+            local z = cache.vehicle and p.z or p.z - 0.95
+            draft.spawns[#draft.spawns + 1] = vec4(BG.round(p.x), BG.round(p.y), BG.round(z), BG.round(GetEntityHeading(e)))
+            spawnsMenu(draft, oldId)
+        end },
+    }
+    for i, s in ipairs(draft.spawns) do
+        opts[#opts + 1] = {
+            title = T('c_spawn_n', i), description = ('%.1f, %.1f, %.1f · %.0f°'):format(s.x, s.y, s.z, s.w), icon = 'location-dot', arrow = true,
+            onSelect = function()
+                UI.context({ id = 'blaze_garages_c_spawn', title = T('c_spawn_n', i), menu = 'blaze_garages_c_spawns', options = {
+                    { title = T('c_teleport'), icon = 'person-walking-arrow-right', onSelect = function()
+                        SetEntityCoords(cache.ped, s.x, s.y, s.z + 0.5, false, false, false, false)
+                        SetEntityHeading(cache.ped, s.w)
+                        spawnsMenu(draft, oldId)
+                    end },
+                    { title = T('c_spawn_first'), icon = 'arrow-up', disabled = i == 1, onSelect = function()
+                        table.remove(draft.spawns, i)
+                        table.insert(draft.spawns, 1, s)
+                        spawnsMenu(draft, oldId)
+                    end },
+                    { title = T('c_delete'), icon = 'trash', onSelect = function()
+                        table.remove(draft.spawns, i)
+                        spawnsMenu(draft, oldId)
+                    end },
+                } })
+            end,
+        }
+    end
+    UI.context({ id = 'blaze_garages_c_spawns', title = T('c_spawns'), menu = 'blaze_garages_c_edit', options = opts,
+        onExit = function() edit(draft, oldId) end })
+end
+
+local function fleetInput(draft, oldId, index)
+    local f = index and draft.fleet[index] or {}
+    local extras = {}
+    for _, id in ipairs(f.extras or {}) do extras[#extras + 1] = tostring(id) end
+    local r = UI.input(index and T('c_fleet_edit') or T('c_fleet_add'), {
+        { type = 'input', label = T('c_model'), default = f.model, required = true },
+        { type = 'input', label = T('c_fleet_label'), default = f.label },
+        { type = 'number', label = T('c_grade'), default = f.minGrade or 0, min = 0 },
+        { type = 'input', label = T('c_plate'), description = T('c_plate_desc'), default = f.plate, max = 4 },
+        { type = 'number', label = T('c_livery'), default = f.livery, min = 0 },
+        { type = 'input', label = T('c_extras'), description = T('c_extras_desc'), default = table.concat(extras, ',') },
+        { type = 'number', label = T('c_color1'), default = f.color1, min = 0, max = 160 },
+        { type = 'number', label = T('c_color2'), default = f.color2, min = 0, max = 160 },
+        { type = 'number', label = T('fuel'), default = f.fuel or 100, min = 0, max = 100 },
+    })
+    if r then
+        local model = tostring(r[1]):lower():gsub('%s', '')
+        if not IsModelInCdimage(joaat(model)) or not IsModelAVehicle(joaat(model)) then
+            BG.notify('model_missing', 'error')
+        else
+            local ex = {}
+            for id in tostring(r[6] or ''):gmatch('%d+') do ex[#ex + 1] = tonumber(id) end
+            local entry = {
+                model = model, label = (r[2] and r[2] ~= '') and r[2] or BG.vehicleLabel(model), minGrade = tonumber(r[3]) or 0,
+                plate = (r[4] and r[4] ~= '') and r[4]:upper() or nil, livery = tonumber(r[5]), extras = #ex > 0 and ex or nil,
+                color1 = tonumber(r[7]), color2 = tonumber(r[8]), fuel = tonumber(r[9]) or 100,
+            }
+            if index then draft.fleet[index] = entry else draft.fleet[#draft.fleet + 1] = entry end
+        end
+    end
+    Creator.fleetMenu(draft, oldId)
+end
+
+function Creator.fleetMenu(draft, oldId)
+    local opts = { { title = T('c_fleet_add'), icon = 'plus', onSelect = function() fleetInput(draft, oldId) end } }
+    for i, f in ipairs(draft.fleet) do
+        opts[#opts + 1] = {
+            title = f.label or f.model, description = ('%s · %s %d%s'):format(f.model, T('c_grade'), f.minGrade or 0, f.plate and (' · ' .. f.plate) or ''),
+            icon = 'car-side', arrow = true, onSelect = function()
+                UI.context({ id = 'blaze_garages_c_fleet1', title = f.label or f.model, menu = 'blaze_garages_c_fleet', options = {
+                    { title = T('c_fleet_edit'), icon = 'pen', onSelect = function() fleetInput(draft, oldId, i) end },
+                    { title = T('c_up'), icon = 'arrow-up', disabled = i == 1, onSelect = function()
+                        draft.fleet[i], draft.fleet[i - 1] = draft.fleet[i - 1], draft.fleet[i]
+                        Creator.fleetMenu(draft, oldId)
+                    end },
+                    { title = T('c_delete'), icon = 'trash', onSelect = function() table.remove(draft.fleet, i) Creator.fleetMenu(draft, oldId) end },
+                } })
+            end,
+        }
+    end
+    UI.context({ id = 'blaze_garages_c_fleet', title = T('c_fleet'), menu = 'blaze_garages_c_edit', options = opts,
+        onExit = function() edit(draft, oldId) end })
+end
+
+local function save(draft, oldId)
+    local ok, res = lib.callback.await('blaze_garages:creatorSave', false, BG.serialize(draft), oldId)
+    if ok then
+        stopDrawing()
+        BG.notify('c_saved', 'success', draft.label)
+        Creator.open()
+    else
+        UI.notify({ title = T('c_not_saved'), description = tostring(res), type = 'error' })
+        edit(draft, oldId)
+    end
+end
+
+function edit(draft, oldId)
+    startDrawing(draft)
+    local typeLabel = draft.type
+    for _, t in ipairs(TYPES) do if t.value == draft.type then typeLabel = t.label end end
+    local who = draft.job and (' · ' .. draft.job) or draft.gang and (' · ' .. draft.gang) or ''
+    local opts = {
+        { title = T('c_details'), description = ('%s · %s · %s%s'):format(draft.id ~= '' and draft.id or '-', typeLabel, draft.vehicleType, who), icon = 'pen', onSelect = function() detailsInput(draft, oldId) end },
+        { title = T('c_zone_box'), description = draft.zone and draft.zone.kind == 'box' and T('c_zone_redraw') or T('c_zone_box_desc'), icon = 'vector-square', onSelect = function()
+            local z = boxTool(draft)
+            if z then draft.zone = z end
+            edit(draft, oldId)
+        end },
+        { title = T('c_zone_poly'), description = draft.zone and draft.zone.kind == 'poly' and T('c_zone_points', #draft.zone.points) or T('c_zone_poly_desc'), icon = 'draw-polygon', onSelect = function()
+            local z = polyTool(draft)
+            if z then draft.zone = z end
+            edit(draft, oldId)
+        end },
+        { title = T('c_spawns'), description = T('c_spawns_desc', #draft.spawns), icon = 'location-dot', arrow = true, onSelect = function() spawnsMenu(draft, oldId) end },
+        { title = T('c_blip'), description = draft.blip and draft.blip.enabled and T('on') or T('off'), icon = 'map-pin', onSelect = function() blipInput(draft, oldId) end },
+    }
+    if draft.type == 'job' then
+        opts[#opts + 1] = { title = T('c_fleet'), description = T('c_fleet_desc', #draft.fleet), icon = 'shield-halved', arrow = true, onSelect = function() Creator.fleetMenu(draft, oldId) end }
+    end
+    if draft.zone then
+        opts[#opts + 1] = { title = T('c_teleport'), icon = 'person-walking-arrow-right', onSelect = function()
+            local c = BG.zoneCenter(draft.zone)
+            SetEntityCoords(cache.ped, c.x, c.y, c.z, false, false, false, false)
+            edit(draft, oldId)
+        end }
+    end
+    opts[#opts + 1] = { title = T('c_save'), icon = 'floppy-disk', iconColor = '#2ecc71', onSelect = function() save(draft, oldId) end }
+    if oldId then
+        opts[#opts + 1] = { title = T('c_delete_garage'), description = T('c_delete_desc'), icon = 'trash', iconColor = '#e74c3c', onSelect = function()
+            if UI.confirm({ header = T('c_delete_garage'), content = T('c_delete_confirm', draft.label), icon = 'trash' }) then
+                lib.callback.await('blaze_garages:creatorDelete', false, oldId)
+                stopDrawing()
+                Creator.open()
+            else
+                edit(draft, oldId)
+            end
+        end }
+    end
+    opts[#opts + 1] = { title = T('c_discard'), icon = 'xmark', onSelect = function() stopDrawing() Creator.open() end }
+    UI.context({ id = 'blaze_garages_c_edit', title = draft.label ~= '' and draft.label or T('c_new'), menu = 'blaze_garages_c_list', options = opts,
+        onExit = stopDrawing })
+end
+
+function Creator.open()
+    if not lib.callback.await('blaze_garages:isAdmin', false) then BG.notify('no_access', 'error') return end
+    local opts = {
+        { title = T('c_new'), description = T('c_new_desc'), icon = 'plus', onSelect = function()
+            local b = Config.Creator.blip.car
+            edit({ id = '', label = '', type = 'public', vehicleType = 'car', minGrade = 0, enabled = true, spawns = {}, fleet = {},
+                blip = { enabled = true, sprite = b.sprite, color = b.color, scale = b.scale } }, nil)
+        end },
+    }
+    local list = {}
+    for id, g in pairs(Zones.all()) do if g.type ~= 'property' then list[#list + 1] = g end end
+    table.sort(list, function(a, b) return a.label < b.label end)
+    local me = GetEntityCoords(cache.ped)
+    for _, g in ipairs(list) do
+        local dist = #(me - BG.zoneCenter(g.zone))
+        opts[#opts + 1] = {
+            title = g.label, icon = g.type == 'depot' and 'truck-pickup' or g.type == 'job' and 'shield-halved' or g.type == 'gang' and 'users' or 'warehouse',
+            description = ('%s · %s · %s%s · %dm'):format(g.id, g.type, g.vehicleType, g.enabled and '' or (' · ' .. T('off')), math.floor(dist)),
+            arrow = true, onSelect = function() edit(copy(g), g.id) end,
+        }
+    end
+    UI.context({ id = 'blaze_garages_c_list', title = T('c_title'), options = opts })
+end
+
+RegisterNetEvent('blaze_garages:client:creator', function() Creator.open() end)

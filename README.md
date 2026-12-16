@@ -1,0 +1,104 @@
+# Blaze Garages
+
+Simple garages for **Qbox**, by Blaze Scriptworks. Free and open source (GPL-3.0).
+
+Everything is an ox_lib menu (or Lation UI when `lation_ui` runs), and every garage is built in game with **/garagecreator**: draw the zone, drop the spawn points, done. No restart.
+
+- **Public garages**: walk or drive into the zone. **[E] Open garage** lists your vehicles stored there, with fuel, engine and body. Drive in and **[E] Park vehicle** stores the car you're driving. Both are also in the radial menu while you stand in the zone. Your vehicles stored somewhere else show greyed out, with where they are.
+- **Job garages**: locked to a job, a lowest grade and (optionally) on duty.
+  - **Fleet vehicles**: a list you build in the creator (model, name, lowest grade, plate prefix such as `LSPD`, livery, extras, colours, fuel). Anyone allowed spawns one; parking it at any of the job's garages returns it. Not owned, never saved. A limit per player, and they're removed when the player leaves or goes off duty.
+  - **Job vehicles**: the boss can hand one of their own cars to the job. It is then stored at the job garage for everyone in the job and saved like any owned car. The boss can give it back to its owner.
+- **Gang garages**: locked to a gang. Mark them **Shared** and every member sees every car stored there.
+- **Property garages**: qbx_properties' house garages work unchanged (Blaze Garages answers `exports.qbx_garages:RegisterGarage`). Owner and keyholders can use them.
+- **Depot**: a car left out at a restart, deleted or destroyed while out goes to the depot. Pay the fee (more for a damaged car) and take it out. A car still sitting empty somewhere in the city can be called back from the depot too.
+- **Police impound**: target a vehicle (ox_target), use the radial menu (on-duty police) or call it from your police script. Pick a reason, a release fee and an optional hold (the owner can't get it back before). The owner is told; the fee goes to the officer's job account.
+- **My vehicles** (`/mycars`): every car you own and where it is, a waypoint to its garage, **move it to another garage** (fee), **rename** it, **give** it to a player next to you (they accept).
+- **Spawn preview**: look at the car (orbiting camera) before taking it out.
+- **Items**: **Fake Plate** (puts a fake plate on your car; the real one stays on file and comes back when you park), **Original Plate** (puts the real plate back now), **Car Contract** (sell your car to a player next to you for a price; both sign; money and keys move).
+
+## Saving
+
+The server does every write; clients only ask, and every request is checked (owner, job, inside the zone, nobody else in the car, the right vehicle type).
+
+- Taking a car out marks it as out **before** it spawns, so it can't be spawned twice (double click, two players on a shared garage). If the spawn fails it goes straight back.
+- Every spawned car carries its database id, so saves always hit the right row (fake plates too).
+- Fuel, engine and body of every car that is out are saved every `Config.AutoSaveMinutes` (only cars that changed, in one query), on resource stop and before a txAdmin restart. Parking saves the full mods (colours, parts, extras).
+- On start, cars still marked out that are not in the world go to the depot; ones that are (resource restart) are picked up again.
+- **/garagecheck &lt;plate&gt;** (admins) shows a vehicle's row and fixes a stuck one: put it back in its garage, send it to the depot, or clear a police hold.
+
+## Performance
+
+Idle cost is 0.00 ms. There are no loops running every frame: ox_lib zones call enter / exit, the prompt only changes when you get in or out of a vehicle, and menus ask the server once when they open. The server keeps the garages in memory and sends players only the garage that changed. The only per-frame code runs while an admin draws a zone or while you watch the spawn preview.
+
+## Requirements
+
+- [ox_lib](https://github.com/communityox/ox_lib), [oxmysql](https://github.com/communityox/oxmysql)
+- [qbx_core](https://github.com/Qbox-project/qbx_core) and [qbx_vehicles](https://github.com/Qbox-project/qbx_vehicles) (the `player_vehicles` table)
+- Optional: [ox_target](https://github.com/communityox/ox_target) (impound by targeting a vehicle), [ox_inventory](https://github.com/communityox/ox_inventory) (the items), [Lation UI](https://lationscripts.com)
+- Keys: samy_vehiclekeys, qbx_vehiclekeys, qs-vehiclekeys, wasabi_carlock or MrNewbVehicleKeys are found by themselves (`Config.Keys`). Fuel: the `fuel` statebag (Blaze Fuel, ox_fuel...) or LegacyFuel / cdn-fuel / ps-fuel exports.
+- Optional: [Blaze Economy](https://github.com/Strightblazing/blaze_economy) sets the depot, transfer and impound fees; [Blaze Banking](https://github.com/Strightblazing/blaze_banking) (or Renewed-Banking, qb-banking, fd_banking, okokBanking, qb-management) receives society money.
+
+## Install
+
+1. **Stop your old garage script** (qbx_garages, op-garages, qb-garages, jg-advancedgarages...). Two garage scripts fight over the same cars.
+2. Put `blaze_garages` in your resources and `ensure blaze_garages` after ox_lib, oxmysql, qbx_core and qbx_vehicles.
+3. Give admins the creator: `add_ace group.admin blaze_garages.admin allow`
+4. Start the server. The tables are made by themselves (`install/blaze_garages.sql` is there if you'd rather import it), and the standard Qbox garage locations are added once (`Config.StarterGarages`).
+5. Items (optional): add `install/items.lua` to `ox_inventory/data/items.lua` and copy `install/images/*.png` to `ox_inventory/web/images/`.
+6. sd-phone's garage app: set `System = 'qbx_garages'` in `sd-phone/configs/garages.lua`.
+
+**Coming from another garage script**: on the first start, cars whose garage isn't a Blaze garage move to `Config.DefaultGarage` (stored ones) and the ones left out go to the depot. It runs once and prints how many it moved. Job vehicles from the old script are not carried over: build them as fleet lists in the creator.
+
+Keep `qbx:vehiclePersistenceType` on `semi` (Qbox's default). With `full`, qbx_core respawns cars left out after a restart instead of sending them to the depot.
+
+## The creator
+
+**/garagecreator** lists every garage (with the distance to you) and **New garage**.
+
+- **Details**: name, id (saved on vehicles; made from the name), type (public, job, gang, depot), vehicles (cars & bikes, aircraft, boats), job or gang, lowest grade, on duty, shared, open
+- **Draw a box zone**: a box follows you. Arrow keys size it, Q/E turn it, PgUp/PgDn set the height, Shift goes faster, Enter saves, Backspace cancels
+- **Draw a poly zone**: walk around the area and press E at each corner. Backspace undoes, Enter finishes
+- **Spawn points**: add one where you stand (or where your vehicle is, with its heading). The first free one is used
+- **Map blip**: on/off, sprite, colour, size
+- **Fleet vehicles** (job garages): add, edit, reorder, delete
+- **Save** / **Delete garage** (cars stored there move to the default garage) / **Close without saving**
+
+While you edit, the zone and the spawn points are drawn in the world.
+
+## Exports
+
+Server:
+
+```lua
+exports.blaze_garages:ImpoundVehicle(source, netId, { reason = 'Illegally parked', fee = 1500, holdHours = 0 }) -- checks the officer
+exports.blaze_garages:CanImpound(source)
+exports.blaze_garages:GetVehicleLocation(plate) -- { garage, state, inWorld }
+exports.qbx_garages:RegisterGarage(name, { label, vehicleType = 'car', accessPoints = {{ coords = vec4(...) }}, canAccess = function(source) end })
+exports.qbx_garages:GetGarages()
+```
+
+Client:
+
+```lua
+exports.blaze_garages:OpenImpoundMenu(vehicle) -- the impound form, for police scripts
+exports.blaze_garages:CanImpound()
+exports.blaze_garages:OpenGarage(id)            -- id: optional, defaults to the garage you stand in
+exports.blaze_garages:ParkVehicle()
+exports.blaze_garages:OpenMyVehicles()
+```
+
+## Config
+
+Everything is in `config.lua`, with a comment on each line: UI (Lation or ox_lib), commands, starter garages, default garage, E key / radial, spawn options (warp in, engine, locked, preview), autosave, keys and fuel, fees and where the money goes, fleet limits, impound jobs / fees / hold / reasons, owner tools, items, creator defaults.
+
+Translations: `locales/en.json`. Copy it to `locales/<code>.json` and set `setr ox:locale <code>`.
+
+## Credits
+
+Item images are from Samuel's Development's free item image library, https://fivem.samueldev.shop/images (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/). The fake plate is "Old style UK number plate" by 20001341 (https://sketchfab.com/3d-models/642321173359494899e82e1f98a41255, CC BY 4.0). Keep these credits if you share the images.
+
+Starter garage locations are Qbox's own (qbx_garages, GPL-3.0).
+
+## Support
+
+Blaze Scriptworks Discord: https://discord.gg/u6b6nCDJMa
