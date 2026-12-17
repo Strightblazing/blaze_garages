@@ -79,7 +79,7 @@ function BG.plain(v)
 end
 
 ---------------------------------------------------------------------------------------------------
--- Zones. A garage zone is { kind = 'box', coords, size, rotation } or { kind = 'poly', points = {...}, thickness }
+-- GarageZones. A garage zone is { kind = 'box', coords, size, rotation } or { kind = 'poly', points = {...}, thickness }
 ---------------------------------------------------------------------------------------------------
 --- Middle of a zone (blip and distance checks)
 function BG.zoneCenter(zone)

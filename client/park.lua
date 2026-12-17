@@ -17,4 +17,4 @@ function Park.park(garageId)
     Menu.busy = false
 end
 
-exports('ParkVehicle', function() local id = Zones.current() if id then Park.park(id) end end)
+exports('ParkVehicle', function() local id = GarageZones.current() if id then Park.park(id) end end)

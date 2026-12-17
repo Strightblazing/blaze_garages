@@ -508,7 +508,7 @@ function Creator.open()
         end },
     }
     local list = {}
-    for id, g in pairs(Zones.all()) do if g.type ~= 'property' then list[#list + 1] = g end end
+    for id, g in pairs(GarageZones.all()) do if g.type ~= 'property' then list[#list + 1] = g end end
     table.sort(list, function(a, b) return a.label < b.label end)
     local me = GetEntityCoords(cache.ped)
     for _, g in ipairs(list) do

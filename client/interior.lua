@@ -14,7 +14,7 @@ function Interior.active() return active ~= nil end
 ---------------------------------------------------------------------------------------------------
 function Interior.removeDoor(id)
     if doors[id] then doors[id]:remove() doors[id] = nil end
-    if Zones.door() == id then Zones.setDoor(nil) end
+    if GarageZones.door() == id then GarageZones.setDoor(nil) end
 end
 
 function Interior.setDoor(g)
@@ -25,10 +25,10 @@ function Interior.setDoor(g)
         coords = vec3(i.door.x, i.door.y, i.door.z), radius = Config.Interior.doorRadius, debug = Config.Debug,
         onEnter = function()
             CreateThread(function()
-                if Zones.canSee(g) then Zones.setDoor(g.id) end
+                if GarageZones.canSee(g) then GarageZones.setDoor(g.id) end
             end)
         end,
-        onExit = function() if Zones.door() == g.id then Zones.setDoor(nil) end end,
+        onExit = function() if GarageZones.door() == g.id then GarageZones.setDoor(nil) end end,
     })
 end
 
@@ -135,7 +135,7 @@ end
 local loop -- forward
 
 function Interior.enter(id)
-    local g = Zones.get(id)
+    local g = GarageZones.get(id)
     if active or not g or not g.interior or Menu.busy then return end
     Menu.busy = true
     local data = lib.callback.await('blaze_garages:enterInterior', false, id)
@@ -166,7 +166,7 @@ function Interior.leave()
     teleport(door)
     loadAt(door)
     fadeIn()
-    Zones.refresh()
+    GarageZones.refresh()
 end
 
 --- Drive the car you sit in out of the garage
@@ -190,7 +190,7 @@ local function driveOut(e)
     if ok then BG.waitFor(function() if cache.vehicle then return true end end, 6000) end
     Menu.busy = false
     fadeIn()
-    Zones.refresh()
+    GarageZones.refresh()
 end
 
 --- The exit: leave, or show the next cars when there are more than bays
@@ -282,7 +282,7 @@ end)
 function Interior.rescue()
     if active then return end
     local pos = GetEntityCoords(cache.ped)
-    for _, g in pairs(Zones.all()) do
+    for _, g in pairs(GarageZones.all()) do
         local i = g.interior
         -- only underground interiors (the GTA Online garages sit below the map); office floors are real buildings
         if i and i.entry and i.door and i.entry.z < -30.0 and #(pos - vec3(i.entry.x, i.entry.y, i.entry.z)) < 60.0 then

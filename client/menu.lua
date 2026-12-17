@@ -91,7 +91,7 @@ local function assignMenu(g)
 end
 
 function Menu.open(id)
-    local g = Zones.get(id)
+    local g = GarageZones.get(id)
     if not g or Menu.busy then return end
     Menu.busy = true
     local data = lib.callback.await('blaze_garages:list', false, id)
@@ -155,4 +155,4 @@ function Menu.open(id)
     UI.context({ id = 'blaze_garages_main', title = g.label, options = opts })
 end
 
-exports('OpenGarage', function(id) Menu.open(id or Zones.current()) end)
+exports('OpenGarage', function(id) Menu.open(id or GarageZones.current()) end)

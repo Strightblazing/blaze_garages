@@ -40,7 +40,7 @@ local function transfer(e)
 end
 
 local function waypoint(e)
-    local g = Zones.get(e.garage)
+    local g = GarageZones.get(e.garage)
     if not g then BG.notify('no_waypoint', 'error') return end
     local c = BG.zoneCenter(g.zone)
     SetNewWaypoint(c.x, c.y)

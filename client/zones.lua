@@ -1,7 +1,8 @@
 -- Garage zones, blips and the way in: '[E]' prompt and radial items while you stand in a zone.
 -- Nothing runs every frame: ox_lib zones call onEnter / onExit, and the prompt only changes when you get in or out
 -- of a vehicle.
-Zones = {}
+-- Not called 'Zones': ox_lib's zone module sets a global with that name the first time a zone is made.
+GarageZones = {}
 
 local garages = {}   -- id -> garage
 local zones = {}     -- id -> ox_lib zone
@@ -9,9 +10,9 @@ local blips = {}     -- id -> blip
 local current        -- id of the garage we stand in (and may use)
 local loaded = false
 
-function Zones.get(id) return garages[id] end
-function Zones.all() return garages end
-function Zones.current() return current end
+function GarageZones.get(id) return garages[id] end
+function GarageZones.all() return garages end
+function GarageZones.current() return current end
 
 --- Can this player see / use the garage? (the server checks again on every action)
 local function canSee(g)
@@ -22,7 +23,7 @@ local function canSee(g)
     if g.type == 'property' then return lib.callback.await('blaze_garages:canUse', false, g.id) == true end
     return true
 end
-Zones.canSee = canSee
+GarageZones.canSee = canSee
 
 ---------------------------------------------------------------------------------------------------
 -- Prompt + radial
@@ -34,7 +35,7 @@ end
 
 local door -- id of the interior garage whose door we stand at
 
-function Zones.door() return door end
+function GarageZones.door() return door end
 
 local function refresh(vehicle)
     if vehicle == nil then vehicle = cache.vehicle end
@@ -79,9 +80,9 @@ local function refresh(vehicle)
         end
     end
 end
-Zones.refresh = refresh
+GarageZones.refresh = refresh
 
-function Zones.setDoor(id)
+function GarageZones.setDoor(id)
     door = id
     refresh()
 end
@@ -104,7 +105,7 @@ lib.addKeybind({
 })
 
 ---------------------------------------------------------------------------------------------------
--- Zones + blips
+-- GarageZones + blips
 ---------------------------------------------------------------------------------------------------
 local function removeBlip(id)
     if blips[id] then RemoveBlip(blips[id]) blips[id] = nil end
@@ -170,7 +171,7 @@ local function set(id, data)
     end
 end
 
-function Zones.load()
+function GarageZones.load()
     local list = lib.callback.await('blaze_garages:getGarages', false) or {}
     for id in pairs(garages) do set(id, nil) end
     for id, data in pairs(list) do set(id, data) end
@@ -178,7 +179,7 @@ function Zones.load()
     Interior.rescue()
 end
 
-function Zones.unload()
+function GarageZones.unload()
     for id in pairs(garages) do set(id, nil) end
     current = nil
     refresh()
@@ -192,8 +193,8 @@ RegisterNetEvent('blaze_garages:client:garage', function(id, data)
     if loaded then set(id, data) end
 end)
 
-RegisterNetEvent('QBCore:Client:OnPlayerLoaded', function() Zones.load() end)
-RegisterNetEvent('qbx_core:client:playerLoggedOut', function() Zones.unload() end)
+RegisterNetEvent('QBCore:Client:OnPlayerLoaded', function() GarageZones.load() end)
+RegisterNetEvent('qbx_core:client:playerLoggedOut', function() GarageZones.unload() end)
 RegisterNetEvent('QBCore:Client:OnJobUpdate', function() SetTimeout(500, refreshBlips) end)
 RegisterNetEvent('QBCore:Client:OnGangUpdate', function() SetTimeout(500, refreshBlips) end)
 
@@ -204,5 +205,5 @@ AddEventHandler('onResourceStop', function(res)
 end)
 
 CreateThread(function()
-    if LocalPlayer.state.isLoggedIn then Zones.load() end
+    if LocalPlayer.state.isLoggedIn then GarageZones.load() end
 end)
