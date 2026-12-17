@@ -540,6 +540,7 @@ local function fleetInput(draft, oldId, index)
         { type = 'number', label = T('c_color1'), default = f.color1, min = 0, max = 160 },
         { type = 'number', label = T('c_color2'), default = f.color2, min = 0, max = 160 },
         { type = 'number', label = T('fuel'), default = f.fuel or 100, min = 0, max = 100 },
+        { type = 'checkbox', label = T('c_fleet_customize'), description = T('c_fleet_customize_desc'), checked = f.customize == true },
     })
     if r then
         local model = tostring(r[1]):lower():gsub('%s', '')
@@ -554,7 +555,7 @@ local function fleetInput(draft, oldId, index)
             local entry = {
                 model = model, label = (r[2] and r[2] ~= '') and r[2] or BG.vehicleLabel(model), minGrade = lo, maxGrade = hi,
                 plate = (r[5] and r[5] ~= '') and r[5]:upper() or nil, livery = tonumber(r[6]), extras = #ex > 0 and ex or nil,
-                color1 = tonumber(r[8]), color2 = tonumber(r[9]), fuel = tonumber(r[10]) or 100,
+                color1 = tonumber(r[8]), color2 = tonumber(r[9]), fuel = tonumber(r[10]) or 100, customize = r[11] == true or nil,
             }
             if index then draft.fleet[index] = entry else draft.fleet[#draft.fleet + 1] = entry end
         end

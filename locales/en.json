@@ -339,5 +339,7 @@
     "c_rank_high_desc": "Leave on No limit for this rank and up. Same as the lowest = only that rank",
     "c_rank_none": "No limit",
     "rank_and_up": "%s and up",
-    "rank_only": "Only for: %s"
+    "rank_only": "Only for: %s",
+    "c_fleet_customize": "Open Customize (Blaze Mechanic)",
+    "c_fleet_customize_desc": "When Blaze Mechanic runs: its Customize menu opens a couple of seconds after this vehicle is taken out"
 }

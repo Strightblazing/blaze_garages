@@ -80,8 +80,9 @@ local function fleetSpawn(g, f)
     local ok = lib.callback.await('blaze_garages:fleetSpawn', false, g.id, f.index)
     Menu.busy = false
     local m = Config.Fleet.mechanic
-    if ok and m and m.enabled and GetResourceState('blaze_mechanic') == 'started' then
-        -- Blaze Mechanic: a couple of seconds after you get in, its Customize menu opens for this vehicle
+    if ok and f.customize and m and m.enabled and GetResourceState('blaze_mechanic') == 'started' then
+        -- Blaze Mechanic, only for fleet vehicles with 'Open Customize' ticked in the creator:
+        -- a couple of seconds after you get in, its Customize menu opens for this vehicle
         CreateThread(function()
             local veh = BG.waitFor(function() if cache.vehicle and cache.seat == -1 then return cache.vehicle end end, 20000) -- time to walk to it
             if not veh then return end

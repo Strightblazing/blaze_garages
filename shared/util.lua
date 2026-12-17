@@ -155,6 +155,7 @@ function BG.serialize(g)
         fleet[i] = {
             model = f.model, label = f.label, minGrade = tonumber(f.minGrade) or 0, maxGrade = tonumber(f.maxGrade), livery = tonumber(f.livery),
             extras = f.extras, plate = f.plate, fuel = tonumber(f.fuel), color1 = tonumber(f.color1), color2 = tonumber(f.color2),
+            customize = f.customize == true or nil,
         }
     end
     local barriers = {}

@@ -50,7 +50,7 @@ function Fleet.listFor(src, g)
         if BG.modelGarageType(f.model) == g.vehicleType or not BG.vehicleInfo(f.model) then
             list[#list + 1] = {
                 index = i, model = f.model, label = f.label or BG.vehicleLabel(f.model), minGrade = f.minGrade or 0, maxGrade = f.maxGrade,
-                allowed = inRange(f, grade(pd)), rank = Fleet.rankText(g.job, f),
+                allowed = inRange(f, grade(pd)), rank = Fleet.rankText(g.job, f), customize = f.customize == true,
             }
         end
     end
