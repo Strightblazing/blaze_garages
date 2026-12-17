@@ -14,11 +14,12 @@ description 'Simple Qbox garages: public, job, gang, property and depot garages,
 -- Do not run qbx_garages, op-garages or another garage script next to this one.
 provide 'qbx_garages'
 
+-- qbx_vehicles is needed too, but it's server-only: listed here, players' games would refuse to start this resource.
+-- The server checks it on start instead (server/compat.lua).
 dependencies {
     'ox_lib',
     'oxmysql',
     'qbx_core',
-    'qbx_vehicles',
 }
 
 ox_lib 'locale'
