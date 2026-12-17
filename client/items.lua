@@ -47,23 +47,3 @@ AddEventHandler('blaze_garages:useContract', function()
     lib.callback.await('blaze_garages:contract', false, NetworkGetNetworkIdFromEntity(veh), tonumber(res[1]), tonumber(res[2]) or 0)
 end)
 
--- /garagecheck result (admins)
-RegisterNetEvent('blaze_garages:client:check', function(e)
-    local status = ({ stored = T('stored_at', e.garageLabel or '?'), out = T('in_city'), depot = T('in_depot'), impounded = T('impounded_short') })[e.status] or e.status
-    local opts = {
-        { title = BG.carName(e), description = ('%s (%s) · id %s'):format(e.plate, e.realPlate, e.id), icon = 'car', metadata = BG.healthMeta(e), readOnly = true },
-        { title = status, description = ('owner %s%s'):format(e.citizenid or '-', e.jobOwner and (' · job ' .. e.jobOwner) or ''), icon = 'circle-info', readOnly = true },
-    }
-    if e.hold then
-        opts[#opts + 1] = { title = T('impound_reason', e.hold.reason or '-'), description = e.hold.officer, icon = 'gavel', readOnly = true }
-    end
-    local function fix(action)
-        return function() lib.callback.await('blaze_garages:adminFix', false, e.id, action) end
-    end
-    if not e.inWorld then
-        opts[#opts + 1] = { title = T('fix_store'), icon = 'warehouse', onSelect = fix('store') }
-        opts[#opts + 1] = { title = T('fix_depot'), icon = 'truck-pickup', onSelect = fix('depot') }
-    end
-    if e.hold then opts[#opts + 1] = { title = T('fix_clearhold'), icon = 'unlock', onSelect = fix('clearhold') } end
-    UI.context({ id = 'blaze_garages_check', title = T('check_title'), options = opts })
-end)

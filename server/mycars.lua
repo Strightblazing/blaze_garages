@@ -145,44 +145,14 @@ lib.callback.register('blaze_garages:give', function(src, id, target)
 end)
 
 ---------------------------------------------------------------------------------------------------
--- /garagecheck <plate> (admins)
+-- /garagecheck <plate> (admins): opens the admin menu on that vehicle (server/admin.lua)
 ---------------------------------------------------------------------------------------------------
 lib.addCommand(Config.Commands.check, {
-    help = 'Blaze Garages: look up a vehicle by plate and fix a stuck state',
+    help = 'Blaze Garages: look up a vehicle by plate in the admin menu',
     params = { { name = 'plate', type = 'string', help = 'Plate (real or fake)' } },
 }, function(src, args)
     if not Access.isAdmin(src) then Vehicles.notify(src, 'no_access') return end
-    local plate = BG.trimPlate(args.plate):upper()
-    local row = MySQL.single.await(('SELECT %s FROM player_vehicles WHERE plate = ? OR fakeplate = ? LIMIT 1'):format(DB.VEH_COLS), { plate, plate })
-    if not row then Vehicles.notify(src, 'plate_not_found', 'error', plate) return end
-    local hold = MySQL.single.await('SELECT reason, release_at, officer FROM blaze_garages_impounds WHERE vehicle_id = ?', { row.id })
-    local e = Vehicles.entry(row, false)
-    e.status = stateText(row, hold)
-    e.inWorld = Vehicles.entityOf(row.id) ~= nil
-    e.hold = hold
-    TriggerClientEvent('blaze_garages:client:check', src, e)
-end)
-
-lib.callback.register('blaze_garages:adminFix', function(src, id, action)
-    if not Access.isAdmin(src) then return false end
-    id = tonumber(id)
-    local row = id and DB.vehicle(id)
-    if not row then return false end
-    if Vehicles.entityOf(id) and action ~= 'clearhold' then Vehicles.notify(src, 'still_in_world') return false end
-    if action == 'store' then
-        local g = Garages.get(row.garage)
-        local garage = (g and g.type ~= 'depot') and row.garage or Garages.fallbackFor(BG.modelGarageType(row.vehicle))
-        MySQL.update.await('UPDATE player_vehicles SET state = 1, garage = ?, depotprice = 0 WHERE id = ?', { garage, id })
-        MySQL.query.await('DELETE FROM blaze_garages_impounds WHERE vehicle_id = ?', { id })
-    elseif action == 'depot' then
-        MySQL.update.await('UPDATE player_vehicles SET state = 2 WHERE id = ?', { id })
-    elseif action == 'clearhold' then
-        MySQL.query.await('DELETE FROM blaze_garages_impounds WHERE vehicle_id = ?', { id })
-        MySQL.update.await('UPDATE player_vehicles SET depotprice = 0 WHERE id = ?', { id })
-    else
-        return false
-    end
-    BG.log('admin_fix', { vehicleId = id, plate = row.plate, actor = src, details = action })
-    Vehicles.notify(src, 'fixed', 'success')
-    return true
+    local id = Admin.byPlate(args.plate)
+    if not id then Vehicles.notify(src, 'plate_not_found', 'error', BG.trimPlate(args.plate):upper()) return end
+    TriggerClientEvent('blaze_garages:client:adminVehicle', src, id)
 end)

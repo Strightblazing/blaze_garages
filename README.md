@@ -18,6 +18,16 @@ Everything is an ox_lib menu (or Lation UI when `lation_ui` runs), and every gar
 - **Spawn preview**: look at the car (orbiting camera) before taking it out.
 - **Items**: **Fake Plate** (puts a fake plate on your car; the real one stays on file and comes back when you park), **Original Plate** (puts the real plate back now), **Car Contract** (sell your car to a player next to you for a price; both sign; money and keys move).
 
+- **Colour everywhere**: icons are coloured by what they do (green take out / park, gold money, red delete / impound, orange transfer, police blue fleet), fuel / engine / body bars go green, orange or red, and each car's icon shows its worst part. With Lation UI the inside-garage info card is a full card with a coloured row per stat; with ox_lib the same text shows.
+- **Transfer here**: your cars stored at another garage show in every public garage menu; pay the transfer fee and it's brought to the garage you stand at.
+- **Admin menu** (`/garageadmin`, admins):
+  - **Find a vehicle** by plate, owner name, citizen id or model, then: teleport to it, bring it, spawn it next to you, store it in any garage, send it to the depot, clear a police hold, repair and refuel it, get its keys, change owner, change plate, see its history, or **delete it from the database** (type the plate to confirm; logged)
+  - **Players online**: everything one player owns
+  - **Give a vehicle**: a new owned car for a player, in their default garage or one you pick
+  - **Overview**: stored / out / depot / police hold counts and how many cars each garage holds
+  - **Cleanup** (shows the count first): lost cars to the depot, old impound records, vehicles whose owner was deleted, vehicles with models your game no longer has
+  - **Logs**: the last 50 garage actions, coloured by kind
+
 ## Saving
 
 The server does every write; clients only ask, and every request is checked (owner, job, inside the zone, nobody else in the car, the right vehicle type).
@@ -26,7 +36,7 @@ The server does every write; clients only ask, and every request is checked (own
 - Every spawned car carries its database id, so saves always hit the right row (fake plates too).
 - Fuel, engine and body of every car that is out are saved every `Config.AutoSaveMinutes` (only cars that changed, in one query), on resource stop and before a txAdmin restart. Parking saves the full mods (colours, parts, extras).
 - On start, cars still marked out that are not in the world go to the depot; ones that are (resource restart) are picked up again.
-- **/garagecheck &lt;plate&gt;** (admins) shows a vehicle's row and fixes a stuck one: put it back in its garage, send it to the depot, or clear a police hold.
+- **/garagecheck &lt;plate&gt;** (admins) opens that vehicle in the admin menu.
 
 ## Performance
 

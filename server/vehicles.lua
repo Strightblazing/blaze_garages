@@ -35,6 +35,13 @@ function Vehicles.entityOf(id)
     return nil
 end
 
+--- Row ids of every car we know is out in the world right now
+function Vehicles.trackedIds()
+    local ids = {}
+    for veh, t in pairs(tracked) do if DoesEntityExist(veh) then ids[#ids + 1] = t.id end end
+    return ids
+end
+
 function Vehicles.track(veh, id)
     tracked[veh] = { id = id, last = {} }
     byId[id] = veh
@@ -152,7 +159,7 @@ function Vehicles.listFor(src, g)
     local sort = function(a, b) return (a.nickname or a.label) < (b.nickname or b.label) end
     table.sort(here, sort)
     table.sort(elsewhere, sort)
-    return { here = here, elsewhere = elsewhere, fleet = Fleet and Fleet.listFor(src, g) or {} }
+    return { here = here, elsewhere = elsewhere, fleet = Fleet and Fleet.listFor(src, g) or {}, transferFee = Config.Prices.transfer or 0 }
 end
 
 lib.callback.register('blaze_garages:list', function(src, garageId)

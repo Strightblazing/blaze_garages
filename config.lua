@@ -14,7 +14,8 @@ Config.AdminAce = 'blaze_garages.admin'
 
 Config.Commands = {
     creator = 'garagecreator', -- the in-game creator (admins)
-    check = 'garagecheck',     -- /garagecheck <plate>: show a vehicle's row and fix a stuck state (admins)
+    admin = 'garageadmin',     -- admin menu: find, fix, delete and give vehicles, overview, cleanup, logs (admins)
+    check = 'garagecheck',     -- /garagecheck <plate>: open the admin menu on one vehicle (admins)
     mycars = 'mycars',         -- where are my vehicles (everyone); false turns it off
 }
 

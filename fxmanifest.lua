@@ -51,6 +51,7 @@ client_scripts {
     'client/impound.lua',
     'client/items.lua',
     'client/creator.lua',
+    'client/admin.lua',
 }
 
 server_scripts {
@@ -68,6 +69,7 @@ server_scripts {
     'server/mycars.lua',
     'server/items.lua',
     'server/creator.lua',
+    'server/admin.lua',
     'server/compat.lua',
     'server/version.lua',
 }

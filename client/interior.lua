@@ -52,26 +52,35 @@ local function upgrades(p)
     return out
 end
 
-local function card(e, prompt)
-    local lines = {}
-    if prompt then lines[#lines + 1] = prompt end
+--- The info card: title, plate, then one row per stat with a coloured icon. drive = show the '[E] Drive out' row
+local function card(e, drive)
     local plate = e.plate .. (e.plate ~= e.realPlate and (' · ' .. T('fake_plate_tag')) or '')
-    lines[#lines + 1] = ('**%s** · %s'):format(BG.carName(e), plate)
-    local eng, _ = BG.conditionText(e.engine)
-    local bod, _ = BG.conditionText(e.body)
-    lines[#lines + 1] = T('card_health', e.fuel, e.engine, eng, e.body, bod)
-    local extra = T('dirt') .. ': ' .. BG.dirtText(e.dirt or 0)
-    if (e.tyres or 0) > 0 then extra = extra .. ' · ' .. T('tyres_burst', e.tyres) end
-    lines[#lines + 1] = extra
+    local eng, engC = BG.conditionText(e.engine)
+    local bod, bodC = BG.conditionText(e.body)
+    local rows = {
+        { icon = 'gas-pump', iconColor = UI.pctColor(e.fuel), label = ('%s: %d%%'):format(T('fuel'), e.fuel) },
+        { icon = 'gear', iconColor = engC, label = ('%s: %d%% · %s'):format(T('engine'), e.engine, eng) },
+        { icon = 'car-burst', iconColor = bodC, label = ('%s: %d%% · %s'):format(T('body'), e.body, bod) },
+        { icon = 'soap', iconColor = BG.dirtColor(e.dirt or 0), label = ('%s: %s'):format(T('dirt'), BG.dirtText(e.dirt or 0)) },
+    }
+    if (e.tyres or 0) > 0 then
+        rows[#rows + 1] = { icon = 'circle-exclamation', iconColor = UI.Color.red, label = ('%s: %s'):format(T('tyres'), T('tyres_burst', e.tyres)) }
+    end
     local up = upgrades(e.props or {})
-    if #up > 0 then lines[#lines + 1] = table.concat(up, ' · ') end
-    return table.concat(lines, '  \n')
+    if #up > 0 then rows[#rows + 1] = { icon = 'wrench', iconColor = UI.Color.purple, label = table.concat(up, ' · ') } end
+    if drive then
+        rows[#rows + 1] = { icon = 'road', iconColor = UI.Color.green, label = T('interior_drive_out'), keybind = Config.Interact.keybind }
+    end
+    return { title = BG.carName(e), description = plate, icon = 'car', iconColor = BG.carColor(e), rows = rows }
 end
 
-local function show(key, text, icon)
+--- Show a card (table) or a prompt (string) once; key stops it being redrawn 4 times a second
+local function show(key, content, icon)
     if key and key == CARD_KEY then return end
     CARD_KEY = key
-    if text then UI.textUI(text, { icon = icon or 'car' }) else UI.textUI(false) end
+    if not content then UI.textUI(false)
+    elseif type(content) == 'table' then UI.card(content)
+    else UI.textUI(content, { icon = icon or 'car' }) end
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -231,7 +240,7 @@ function loop()
         local e = veh and active.shown[veh]
         if e and cache.seat == -1 then
             active.mode = 'drive'
-            show('drive' .. e.id, card(e, ('[%s] %s'):format(Config.Interact.keybind, T('interior_drive_out'))), 'car')
+            show('drive' .. e.id, card(e, true))
         elseif #(pos - vec3(entry.x, entry.y, entry.z)) < 1.6 and not veh then
             active.mode = 'exit'
             local text = pages() > 1 and T('interior_exit_more') or T('interior_exit')
@@ -247,7 +256,7 @@ function loop()
                     end
                 end
             end
-            if best then show('card' .. best.id, card(best), 'circle-info') else show(nil, nil) end
+            if best then show('card' .. best.id, card(best)) else show(nil, nil) end
         end
         -- the player fell out of the world / got moved away: take them out
         if #(pos - vec3(entry.x, entry.y, entry.z)) > 250.0 and active and not Menu.busy then

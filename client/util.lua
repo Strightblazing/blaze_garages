@@ -39,13 +39,33 @@ end
 
 --- 'Good' / 'Worn' / 'Needs repair' with a colour for an engine / body percentage
 function BG.conditionText(pct)
-    if pct < 30 then return T('cond_repair'), '#e74c3c' elseif pct < 60 then return T('cond_worn'), '#f39c12' end
-    return T('cond_good'), '#2ecc71'
+    if pct < 30 then return T('cond_repair'), UI.Color.red elseif pct < 60 then return T('cond_worn'), UI.Color.orange end
+    return T('cond_good'), UI.Color.green
+end
+
+--- Colour for a vehicle row: its worst part (engine or body); red when impounded or with burst tyres
+function BG.carColor(e)
+    if e.impound or (e.tyres or 0) > 0 then return UI.Color.red end
+    return UI.pctColor(math.min(e.engine or 100, e.body or 100))
+end
+
+--- Colour for a dirt level
+function BG.dirtColor(pct)
+    if pct < 45 then return UI.Color.green elseif pct < 75 then return UI.Color.orange end
+    return UI.Color.red
 end
 
 function BG.carName(e)
     if e.nickname and e.nickname ~= '' then return ('%s (%s)'):format(e.nickname, e.label) end
     return e.label
+end
+
+--- unix time -> '5m ago' / '3h ago' / '2d ago' (server and client clocks can differ a little)
+function BG.ago(t)
+    local d = math.max(0, GetCloudTimeAsInt() - (tonumber(t) or 0))
+    if d < 3600 then return T('ago_m', math.max(1, math.floor(d / 60))) end
+    if d < 86400 then return T('ago_h', math.floor(d / 3600)) end
+    return T('ago_d', math.floor(d / 86400))
 end
 
 function BG.duration(seconds)

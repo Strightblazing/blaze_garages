@@ -124,7 +124,7 @@ function Menu.open(id)
                 desc = desc .. ' · ' .. T('addon')
             end
             opts[#opts + 1] = {
-                title = BG.carName(e), description = desc, icon = e.impound and 'lock' or 'car', arrow = true,
+                title = BG.carName(e), description = desc, icon = e.impound and 'lock' or 'car', iconColor = BG.carColor(e), arrow = true,
                 metadata = BG.healthMeta(e),
                 onSelect = function() Menu.details(g, e, 'blaze_garages_main') end,
             }
@@ -136,12 +136,29 @@ function Menu.open(id)
     -- yours, elsewhere
     if #data.elsewhere > 0 then
         opts[#opts + 1] = { title = T('elsewhere'), icon = 'map-location-dot', readOnly = true }
+        local fee = data.transferFee or 0
         for _, e in ipairs(data.elsewhere) do
             local where
             if e.state == BG.State.GARAGED then where = T('stored_at', e.garageLabel)
             elseif e.out then where = T('in_city')
             else where = T('in_depot') end
-            opts[#opts + 1] = { title = BG.carName(e), description = ('%s · %s'):format(e.plate, where), icon = 'car', disabled = true }
+            -- stored in another garage and yours: pay to have it brought here
+            local movable = Config.Transfer and g.type == 'public' and e.state == BG.State.GARAGED
+                and e.citizenid == pd.citizenid and not e.jobOwner
+            if movable then
+                opts[#opts + 1] = {
+                    title = BG.carName(e), description = ('%s · %s'):format(e.plate, where), icon = 'truck-arrow-right',
+                    metadata = { { label = T('transfer_here'), value = BG.money(fee) } },
+                    onSelect = function()
+                        if UI.confirm({ header = T('transfer_here'), icon = 'truck-arrow-right',
+                            content = T('transfer_confirm', BG.carName(e), g.label, BG.money(fee)) }) then
+                            if lib.callback.await('blaze_garages:transfer', false, e.id, g.id) then Menu.open(g.id) end
+                        end
+                    end,
+                }
+            else
+                opts[#opts + 1] = { title = BG.carName(e), description = ('%s · %s'):format(e.plate, where), icon = 'car', disabled = true }
+            end
         end
     end
 
