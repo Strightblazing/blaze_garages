@@ -163,11 +163,13 @@ local function set(id, data)
     removeZone(id)
     removeBlip(id)
     Interior.removeDoor(id)
+    GarageBarriers.remove(id)
     garages[id] = data and BG.deserialize(data) or nil
     if garages[id] then
         makeZone(garages[id])
         makeBlip(garages[id])
         Interior.setDoor(garages[id])
+        GarageBarriers.set(garages[id])
     end
 end
 

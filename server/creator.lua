@@ -28,6 +28,16 @@ local function validate(g)
         if not i.entry then return 'interior: set the entry point inside' end
         if type(i.bays) ~= 'table' or #i.bays == 0 then return 'interior: add at least one bay' end
     end
+    -- placed barrier arms / gates: models from Config.Barriers only, 20 at most
+    local allowed = {}
+    for _, m in ipairs(Config.Barriers and Config.Barriers.barriers or {}) do allowed[m] = true end
+    for _, m in ipairs(Config.Barriers and Config.Barriers.gates or {}) do allowed[m] = true end
+    if type(g.barriers) == 'table' then
+        if #g.barriers > 20 then return 'at most 20 barriers / gates per garage' end
+        for _, b in ipairs(g.barriers) do
+            if not allowed[b.model] then return 'unknown barrier model: ' .. tostring(b.model) end
+        end
+    end
     for _, f in ipairs(g.fleet or {}) do
         if type(f.model) ~= 'string' or f.model == '' then return 'a fleet vehicle has no model' end
     end

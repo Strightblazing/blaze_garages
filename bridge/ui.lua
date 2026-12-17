@@ -108,7 +108,7 @@ local ICON_COLOR = {
     ['wrench'] = C.green, ['gift'] = C.green, ['gas-pump'] = C.green,
     ['right-left'] = C.orange, ['truck-arrow-right'] = C.orange, ['map-location-dot'] = C.orange, ['location-dot'] = C.orange,
     ['location-crosshairs'] = C.orange, ['door-open'] = C.orange, ['route'] = C.orange, ['clock'] = C.orange,
-    ['truck-pickup'] = C.orange, ['unlock'] = C.orange, ['scroll'] = C.orange,
+    ['truck-pickup'] = C.orange, ['unlock'] = C.orange, ['scroll'] = C.orange, ['road-barrier'] = C.orange, ['torii-gate'] = C.orange,
     ['circle-info'] = C.grey, ['gear'] = C.grey, ['sliders'] = C.grey,
 }
 function UI.iconColor(icon)

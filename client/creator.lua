@@ -130,7 +130,21 @@ local function startDrawing(draft)
     end)
 end
 
-local function stopDrawing() drawing = nil end
+local previewFor -- garage id (or true for a new one) whose barriers the creator is previewing
+
+local function stopDrawing()
+    drawing = nil
+    if previewFor then
+        GarageBarriers.endPreview(type(previewFor) == 'string' and previewFor or nil)
+        previewFor = nil
+    end
+end
+
+--- Show the draft's barriers (not the saved ones) while it's being edited
+local function previewBarriers(draft, oldId)
+    previewFor = oldId or true
+    GarageBarriers.preview(oldId, draft.barriers)
+end
 
 ---------------------------------------------------------------------------------------------------
 -- Show all zones: every garage near you, outlined in its type's colour, with a name tag, spawns and door
@@ -248,6 +262,107 @@ local function boxTool(draft)
         result.rotation = BG.round(result.rotation)
     end
     return result
+end
+
+--- Place a barrier / gate: a see-through copy sits in front of you. Returns { model, coords = vec4 } or nil.
+local function barrierTool(model, start)
+    local hash = joaat(model)
+    if not IsModelInCdimage(hash) or not pcall(lib.requestModel, hash, 5000) then BG.notify('model_missing', 'error') return nil end
+    local ped = cache.ped
+    local obj = CreateObjectNoOffset(hash, 0.0, 0.0, 0.0, false, false, false)
+    SetModelAsNoLongerNeeded(hash)
+    SetEntityAlpha(obj, 170, false)
+    SetEntityCollision(obj, false, false)
+    FreezeEntityPosition(obj, true)
+    local dist, side, lift = 4.0, 0.0, 0.0
+    local heading = start and start.w or GetEntityHeading(ped)
+    if start then
+        -- start where it already is
+        local p = GetEntityCoords(ped)
+        local r = math.rad(GetEntityHeading(ped))
+        local dx, dy = start.x - p.x, start.y - p.y
+        dist = dx * -math.sin(r) + dy * math.cos(r)
+        side = dx * math.cos(r) + dy * math.sin(r)
+    end
+    tool = 'barrier'
+    Menu.busy = true
+    UI.textUI(T('barrier_help'))
+    local result
+    while true do
+        disableControls()
+        local fast = IsDisabledControlPressed(0, C.SHIFT) and 4 or 1
+        local step = 0.03 * fast
+        if IsDisabledControlPressed(0, C.UP) then dist = dist + step end
+        if IsDisabledControlPressed(0, C.DOWN) then dist = dist - step end
+        if IsDisabledControlPressed(0, C.RIGHT) then side = side + step end
+        if IsDisabledControlPressed(0, C.LEFT) then side = side - step end
+        if IsDisabledControlPressed(0, C.PGUP) then lift = lift + step / 2 end
+        if IsDisabledControlPressed(0, C.PGDN) then lift = lift - step / 2 end
+        if IsDisabledControlPressed(0, C.Q) then heading = (heading + 0.6 * fast) % 360 end
+        if IsDisabledControlPressed(0, C.E) then heading = (heading - 0.6 * fast) % 360 end
+        local p = GetEntityCoords(ped)
+        local r = math.rad(GetEntityHeading(ped))
+        local x = p.x - math.sin(r) * dist + math.cos(r) * side
+        local y = p.y + math.cos(r) * dist + math.sin(r) * side
+        local found, gz = GetGroundZFor_3dCoord(x, y, p.z + 2.0, false)
+        local z = (found and gz or p.z - 1.0) + lift
+        SetEntityCoordsNoOffset(obj, x, y, z, false, false, false)
+        SetEntityHeading(obj, heading)
+        if IsDisabledControlJustPressed(0, C.ENTER) then
+            result = { model = model, coords = vec4(BG.round(x), BG.round(y), BG.round(z), BG.round(heading)) }
+            break
+        end
+        if IsDisabledControlJustPressed(0, C.BACK) then break end
+        Wait(0)
+    end
+    DeleteEntity(obj)
+    UI.textUI(false)
+    tool = nil
+    Menu.busy = false
+    return result
+end
+
+local function barriersMenu(draft, oldId)
+    draft.barriers = draft.barriers or {}
+    previewBarriers(draft, oldId)
+    local reopen = function() barriersMenu(draft, oldId) end
+    local function pickModel(kind)
+        local list = Config.Barriers and Config.Barriers[kind] or {}
+        local opts = {}
+        for _, m in ipairs(list) do
+            opts[#opts + 1] = { title = m, icon = kind == 'gates' and 'torii-gate' or 'road-barrier', onSelect = function()
+                local b = barrierTool(m)
+                if b then draft.barriers[#draft.barriers + 1] = b end
+                reopen()
+            end }
+        end
+        UI.context({ id = 'blaze_garages_c_bmodel', title = kind == 'gates' and T('c_gate_add') or T('c_barrier_add'), menu = 'blaze_garages_c_barriers', options = opts })
+    end
+    local opts = {
+        { title = T('c_barrier_add'), description = T('c_barrier_add_desc'), icon = 'road-barrier', iconColor = UI.Color.green, arrow = true,
+            disabled = #draft.barriers >= 20, onSelect = function() pickModel('barriers') end },
+        { title = T('c_gate_add'), description = T('c_barrier_add_desc'), icon = 'torii-gate', iconColor = UI.Color.green, arrow = true,
+            disabled = #draft.barriers >= 20, onSelect = function() pickModel('gates') end },
+    }
+    for n, b in ipairs(draft.barriers) do
+        opts[#opts + 1] = { title = ('%d · %s'):format(n, b.model), description = ('%.1f, %.1f, %.1f · %.0f°'):format(b.coords.x, b.coords.y, b.coords.z, b.coords.w or 0),
+            icon = 'road-barrier', arrow = true, onSelect = function()
+                UI.context({ id = 'blaze_garages_c_barrier', title = b.model, menu = 'blaze_garages_c_barriers', options = {
+                    { title = T('c_bay_move'), icon = 'location-crosshairs', onSelect = function()
+                        local nb = barrierTool(b.model, b.coords)
+                        if nb then draft.barriers[n] = nb end
+                        reopen()
+                    end },
+                    { title = T('c_teleport'), icon = 'person-walking-arrow-right', onSelect = function()
+                        SetEntityCoords(cache.ped, b.coords.x, b.coords.y - 3.0, b.coords.z, false, false, false, false)
+                        reopen()
+                    end },
+                    { title = T('c_delete'), icon = 'trash', onSelect = function() table.remove(draft.barriers, n) reopen() end },
+                } })
+            end }
+    end
+    UI.context({ id = 'blaze_garages_c_barriers', title = T('c_barriers'), menu = 'blaze_garages_c_edit', options = opts,
+        onExit = function() edit(draft, oldId) end })
 end
 
 --- Walk around the area, E drops a corner. Returns the zone or nil.
@@ -552,6 +667,7 @@ end
 
 function edit(draft, oldId)
     startDrawing(draft)
+    previewBarriers(draft, oldId)
     local typeLabel = draft.type
     for _, t in ipairs(TYPES) do if t.value == draft.type then typeLabel = t.label end end
     local who = draft.job and (' · ' .. draft.job) or draft.gang and (' · ' .. draft.gang) or ''
@@ -575,6 +691,8 @@ function edit(draft, oldId)
         opts[#opts + 1] = { title = T('c_interior'), description = i and (BG.Interiors[i.preset] and BG.Interiors[i.preset].label or i.preset) or T('c_interior_desc'),
             icon = 'door-open', arrow = true, onSelect = function() Creator.interiorMenu(draft, oldId) end }
     end
+    opts[#opts + 1] = { title = T('c_barriers'), description = T('c_barriers_desc', #(draft.barriers or {})), icon = 'road-barrier', arrow = true,
+        onSelect = function() barriersMenu(draft, oldId) end }
     if draft.type == 'job' then
         opts[#opts + 1] = { title = T('c_fleet'), description = T('c_fleet_desc', #draft.fleet), icon = 'shield-halved', arrow = true, onSelect = function() Creator.fleetMenu(draft, oldId) end }
     end

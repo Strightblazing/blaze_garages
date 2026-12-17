@@ -157,6 +157,12 @@ function BG.serialize(g)
             extras = f.extras, plate = f.plate, fuel = tonumber(f.fuel), color1 = tonumber(f.color1), color2 = tonumber(f.color2),
         }
     end
+    local barriers = {}
+    for _, b in ipairs(g.barriers or {}) do
+        if type(b) == 'table' and type(b.model) == 'string' and b.coords then
+            barriers[#barriers + 1] = { model = b.model, coords = BG.plain(b.coords) }
+        end
+    end
     local interior
     if type(g.interior) == 'table' and g.interior.preset then
         local bays = {}
@@ -167,7 +173,7 @@ function BG.serialize(g)
         id = g.id, label = g.label, type = g.type, vehicleType = g.vehicleType, interior = interior,
         job = g.job, gang = g.gang, minGrade = tonumber(g.minGrade) or 0, requireDuty = g.requireDuty == true,
         shared = g.shared == true, enabled = g.enabled ~= false,
-        zone = zone, spawns = spawns, fleet = fleet,
+        zone = zone, spawns = spawns, fleet = fleet, barriers = barriers,
         blip = g.blip and { enabled = g.blip.enabled ~= false, sprite = tonumber(g.blip.sprite), color = tonumber(g.blip.color), scale = tonumber(g.blip.scale) } or nil,
     }
 end
@@ -183,6 +189,7 @@ function BG.deserialize(t)
         end
     end
     for i, s in ipairs(g.spawns) do g.spawns[i] = BG.v4(s) end
+    for _, b in ipairs(g.barriers) do b.coords = BG.v4(b.coords) end
     if g.interior then
         g.interior.door, g.interior.entry, g.interior.exit = BG.v4(g.interior.door), BG.v4(g.interior.entry), BG.v4(g.interior.exit)
         for i, b in ipairs(g.interior.bays) do g.interior.bays[i] = BG.v4(b) end

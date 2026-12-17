@@ -2,6 +2,85 @@
 -- can't be snapped off any more. Uses GTA's own door system (barrier arms and gates are door objects).
 -- GTA natives only, no other resource needed. Only runs while you're in a vehicle; on foot it does nothing.
 -- A door some other script already put in the door system (a locked police or prison gate...) is left alone.
+
+---------------------------------------------------------------------------------------------------
+-- Barriers / gates placed with /garagecreator: spawned on your screen when you're near their garage
+---------------------------------------------------------------------------------------------------
+GarageBarriers = {}
+
+local placed = {}   -- garage id -> { center = vec3, list = { { model, coords } }, objs = { entity... } }
+local hidden = {}   -- garage id -> true while the creator edits it (it shows its own preview)
+local previewObjs = {}
+
+local function spawnOne(b)
+    local hash = joaat(b.model)
+    if not IsModelInCdimage(hash) or not pcall(lib.requestModel, hash, 5000) then return nil end
+    local c = b.coords
+    local obj = CreateObjectNoOffset(hash, c.x, c.y, c.z, false, false, false)
+    SetEntityHeading(obj, c.w or 0.0)
+    SetModelAsNoLongerNeeded(hash)
+    return obj
+end
+
+local function despawn(p)
+    for _, o in ipairs(p.objs or {}) do if DoesEntityExist(o) then DeleteEntity(o) end end
+    p.objs = nil
+end
+
+--- A garage was loaded / changed / removed
+function GarageBarriers.set(g)
+    if placed[g.id] then despawn(placed[g.id]) end
+    placed[g.id] = nil
+    if g.enabled ~= false and g.barriers and #g.barriers > 0 and g.zone then
+        placed[g.id] = { center = BG.zoneCenter(g.zone), list = g.barriers }
+    end
+end
+
+function GarageBarriers.remove(id)
+    if placed[id] then despawn(placed[id]) placed[id] = nil end
+end
+
+--- The creator shows its own (unsaved) barriers while editing a garage
+function GarageBarriers.preview(id, list)
+    for _, o in ipairs(previewObjs) do if DoesEntityExist(o) then DeleteEntity(o) end end
+    previewObjs = {}
+    if id then
+        hidden[id] = true
+        if placed[id] then despawn(placed[id]) end
+    end
+    for _, b in ipairs(list or {}) do previewObjs[#previewObjs + 1] = spawnOne(b) end
+end
+
+function GarageBarriers.endPreview(id)
+    GarageBarriers.preview(nil, nil)
+    if id then hidden[id] = nil end
+end
+
+CreateThread(function()
+    while true do
+        local me = GetEntityCoords(cache.ped)
+        for id, p in pairs(placed) do
+            local near = not hidden[id] and #(me - p.center) < 150.0
+            if near and not p.objs then
+                p.objs = {}
+                for _, b in ipairs(p.list) do p.objs[#p.objs + 1] = spawnOne(b) end
+            elseif not near and p.objs then
+                despawn(p)
+            end
+        end
+        Wait(2000)
+    end
+end)
+
+AddEventHandler('onResourceStop', function(res)
+    if res ~= BG.RES then return end
+    for _, p in pairs(placed) do despawn(p) end
+    GarageBarriers.preview(nil, nil)
+end)
+
+---------------------------------------------------------------------------------------------------
+-- Auto open / close (map barriers and the ones placed above)
+---------------------------------------------------------------------------------------------------
 if not Config.Barriers or not Config.Barriers.enabled then return end
 
 local B = Config.Barriers

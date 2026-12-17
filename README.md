@@ -75,6 +75,7 @@ Keep `qbx:vehiclePersistenceType` on `semi` (Qbox's default). With `full`, qbx_c
 - **Draw a poly zone**: walk around the area and press E at each corner. Backspace undoes, Enter finishes
 - **Spawn points**: add one where you stand (or where your vehicle is, with its heading). The first free one is used
 - **Map blip**: on/off, sprite, colour, size
+- **Barriers & gates**: place barrier arms and vehicle gates at the garage: a see-through copy sits in front of you, move it with the arrows / Q / E / PgUp / PgDn and press Enter. Move or delete them later. They show for everyone near the garage and open as you drive up (`Config.Barriers` lists the models)
 - **Fleet vehicles** (job garages): add, edit, reorder, delete
 - **Interior**: pick an interior, **set the entrance door** where you stand outside (optional: the garage menu always has Go inside), **set the entry point** inside, **set the vehicle exit** (optional: where the green drive-out marker is; else the entry point), and add, move or delete **bays** where you stand (or where your vehicle is, with its heading). Teleport inside / to the door to check them. Exits use the garage's spawn points
 - **Save** / **Delete garage** (cars stored there move to the default garage) / **Close without saving**

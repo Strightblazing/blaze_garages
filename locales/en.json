@@ -327,5 +327,11 @@
     "interior_drive_now": "Drive out now",
     "c_exit_set": "Set the vehicle exit here",
     "c_exit_desc": "Optional: where you drive to leave (the green marker). Without one it is the entry point",
-    "c_exit_clear": "Remove the vehicle exit"
+    "c_exit_clear": "Remove the vehicle exit",
+    "c_barriers": "Barriers & gates",
+    "c_barriers_desc": "%s placed (they open as you drive up)",
+    "c_barrier_add": "Place a barrier arm",
+    "c_gate_add": "Place a gate",
+    "c_barrier_add_desc": "A see-through copy goes in front of you: move it into place",
+    "barrier_help": "[Enter] Place · Walk / turn to move · Arrows: closer, further, left, right · Q/E: turn · PgUp/PgDn: height · Shift: faster · Backspace: cancel"
 }
