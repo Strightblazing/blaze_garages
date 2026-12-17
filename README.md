@@ -67,6 +67,7 @@ Keep `qbx:vehiclePersistenceType` on `semi` (Qbox's default). With `full`, qbx_c
 
 **/garagecreator** lists every garage (with the distance to you) and **New garage**.
 
+- **Show all zones**: outlines every garage within 200 m in its type colour (blue public, dark blue job, purple gang, orange depot, teal property, grey closed) with a name tag, its spawn points and door. Stays on while you walk around; turn it off in the same menu
 - **Details**: name, id (saved on vehicles; made from the name), type (public, job, gang, depot), vehicles (cars & bikes, aircraft, boats), job or gang, lowest grade, on duty, shared, open
 - **Draw a box zone**: a box follows you. Arrow keys size it, Q/E turn it, PgUp/PgDn set the height, Shift goes faster, Enter saves, Backspace cancels
 - **Draw a poly zone**: walk around the area and press E at each corner. Backspace undoes, Enter finishes

@@ -29,7 +29,7 @@ local function boxCorners(zone)
     return out, c.z - s.z / 2, c.z + s.z / 2
 end
 
-local function drawZone(zone, extra)
+local function drawZone(zone, extra, rgb)
     if not zone then return end
     local pts, lo, hi = {}, nil, nil
     if zone.kind == 'poly' then
@@ -46,11 +46,13 @@ local function drawZone(zone, extra)
     local n = #pts
     for i = 1, n do
         local a, b = pts[i], pts[i % n + 1]
+        local r, g, bl = 255, 140, 0
+        if rgb then r, g, bl = rgb[1], rgb[2], rgb[3] end
         if n > 1 then
-            line(vec3(a.p.x, a.p.y, a.lo), vec3(b.p.x, b.p.y, b.lo), 255, 140, 0)
-            line(vec3(a.p.x, a.p.y, a.hi), vec3(b.p.x, b.p.y, b.hi), 255, 140, 0)
+            line(vec3(a.p.x, a.p.y, a.lo), vec3(b.p.x, b.p.y, b.lo), r, g, bl)
+            line(vec3(a.p.x, a.p.y, a.hi), vec3(b.p.x, b.p.y, b.hi), r, g, bl)
         end
-        line(vec3(a.p.x, a.p.y, a.lo), vec3(a.p.x, a.p.y, a.hi), 255, 60, 0)
+        line(vec3(a.p.x, a.p.y, a.lo), vec3(a.p.x, a.p.y, a.hi), rgb and r or 255, rgb and g or 60, rgb and bl or 0)
     end
 end
 
@@ -99,6 +101,70 @@ local function startDrawing(draft)
 end
 
 local function stopDrawing() drawing = nil end
+
+---------------------------------------------------------------------------------------------------
+-- Show all zones: every garage near you, outlined in its type's colour, with a name tag, spawns and door
+---------------------------------------------------------------------------------------------------
+local showAll = false
+
+local function rgbOf(hex)
+    hex = tostring(hex or '#ffffff'):gsub('#', '')
+    return { tonumber(hex:sub(1, 2), 16) or 255, tonumber(hex:sub(3, 4), 16) or 255, tonumber(hex:sub(5, 6), 16) or 255 }
+end
+
+local TYPE_RGB = {
+    public = rgbOf(UI.Color.blue), job = rgbOf(UI.Color.police), gang = rgbOf(UI.Color.purple),
+    depot = rgbOf(UI.Color.orange), property = rgbOf(UI.Color.teal),
+}
+
+local function text3d(x, y, z, text, rgb)
+    SetDrawOrigin(x, y, z, 0)
+    SetTextScale(0.0, 0.35)
+    SetTextFont(4)
+    SetTextCentre(true)
+    SetTextOutline()
+    SetTextColour(rgb[1], rgb[2], rgb[3], 255)
+    BeginTextCommandDisplayText('STRING')
+    AddTextComponentSubstringPlayerName(text)
+    EndTextCommandDisplayText(0.0, 0.0)
+    ClearDrawOrigin()
+end
+
+local function startShowAll()
+    if showAll then return end
+    showAll = true
+    CreateThread(function()
+        local near = {}
+        local nextScan = 0
+        while showAll do
+            local me = GetEntityCoords(cache.ped)
+            if GetGameTimer() >= nextScan then -- who is close enough to draw: checked once a second, not every frame
+                nextScan = GetGameTimer() + 1000
+                near = {}
+                for _, g in pairs(GarageZones.all()) do
+                    if g.zone and #(me - BG.zoneCenter(g.zone)) < 200.0 then near[#near + 1] = g end
+                end
+            end
+            for _, g in ipairs(near) do
+                -- the garage being edited is drawn by the editor already
+                if not (drawing and drawing.id == g.id) then
+                    local rgb = g.enabled and (TYPE_RGB[g.type] or TYPE_RGB.public) or { 148, 163, 184 }
+                    drawZone(g.zone, nil, rgb)
+                    drawSpawns(g.spawns)
+                    local c = BG.zoneCenter(g.zone)
+                    text3d(c.x, c.y, c.z + 1.0, ('%s~n~%s · %s%s'):format(g.label, g.id, g.type, g.enabled and '' or (' · ' .. T('off'))), rgb)
+                    local d = g.interior and g.interior.door
+                    if d then
+                        DrawMarker(1, d.x, d.y, d.z - 1.0, 0, 0, 0, 0, 0, 0, 1.2, 1.2, 0.6, 255, 200, 0, 150, false, false, 2, false, nil, nil, false)
+                    end
+                end
+            end
+            Wait(0)
+        end
+    end)
+end
+
+local function stopShowAll() showAll = false end
 
 ---------------------------------------------------------------------------------------------------
 -- Zone tools
@@ -501,6 +567,11 @@ end
 function Creator.open()
     if not lib.callback.await('blaze_garages:isAdmin', false) then BG.notify('no_access', 'error') return end
     local opts = {
+        { title = showAll and T('c_zones_hide') or T('c_zones_show'), description = T('c_zones_desc'), icon = showAll and 'eye-slash' or 'eye',
+            iconColor = showAll and UI.Color.orange or UI.Color.teal, onSelect = function()
+                if showAll then stopShowAll() else startShowAll() end
+                Creator.open()
+            end },
         { title = T('c_new'), description = T('c_new_desc'), icon = 'plus', onSelect = function()
             local b = Config.Creator.blip.car
             edit({ id = '', label = '', type = 'public', vehicleType = 'car', minGrade = 0, enabled = true, spawns = {}, fleet = {},

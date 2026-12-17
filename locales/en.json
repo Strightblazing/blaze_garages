@@ -320,5 +320,8 @@
     "go_inside_desc": "Walk among your vehicles in the garage",
     "see_inside": "See it inside",
     "see_inside_desc": "Go in and stand next to it",
-    "interior_get_in": "Get in and drive off"
+    "interior_get_in": "Get in and drive off",
+    "c_zones_show": "Show all zones",
+    "c_zones_hide": "Hide all zones",
+    "c_zones_desc": "Outline every garage near you (colour = type, grey = closed). Stays on while you walk around"
 }
