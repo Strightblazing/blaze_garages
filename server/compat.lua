@@ -92,7 +92,7 @@ CreateThread(function()
         print(('^3[%s]^7 %d vehicles left out last session went to the depot.'):format(BG.RES, BG.stats.toDepot))
     end
     if GetResourceState('qbx_vehicles') ~= 'started' then
-        print(('^1[%s] qbx_vehicles isn''t running. Start it before blaze_garages (it comes with Qbox).^7'):format(BG.RES))
+        print(('^1[%s] qbx_vehicles is not running. Start it before blaze_garages (it comes with Qbox).^7'):format(BG.RES))
     end
     for _, r in ipairs({ 'op-garages', 'qb-garages', 'jg-advancedgarages', 'cd_garage', 'qs-advancedgarages' }) do
         local st = GetResourceState(r)
