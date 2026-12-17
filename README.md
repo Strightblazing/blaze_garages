@@ -13,6 +13,8 @@ Everything is an ox_lib menu (or Lation UI when `lation_ui` runs), and every gar
 - **Depot**: a car left out at a restart, deleted or destroyed while out goes to the depot. Pay the fee (more for a damaged car) and take it out. A car still sitting empty somewhere in the city can be called back from the depot too.
 - **Police impound**: target a vehicle (ox_target), use the radial menu (on-duty police) or call it from your police script. Pick a reason, a release fee and an optional hold (the owner can't get it back before). The owner is told; the fee goes to the officer's job account.
 - **My vehicles** (`/mycars`): every car you own and where it is, a waypoint to its garage, **move it to another garage** (fee), **rename** it, **give** it to a player next to you (they accept).
+- **Interior garages**: give a garage a GTA interior in the creator. On foot at its door, **[E] Enter garage** takes you into your own private copy of it, with your stored vehicles parked in the bays (real colours, mods and damage). Walk up to one for an info card: name, plate (fake plate marked), fuel, engine and body (worn / needs repair), dirt, burst tyres and upgrades. Get in and **[E] Drive out**: you come out at the garage's spawn point in your car. More vehicles than bays? **[E]** at the exit shows the next ones. Interiors: mid and 10-car GTA Online garages, a 10-bay showroom hall, an aircraft hangar, two Import/Export office garages (needs bob74_ipl; set the bays in game) or any interior you like (custom).
+- **Dirt and tyres** show in every garage, depot and `/mycars` list next to fuel, engine and body.
 - **Spawn preview**: look at the car (orbiting camera) before taking it out.
 - **Items**: **Fake Plate** (puts a fake plate on your car; the real one stays on file and comes back when you park), **Original Plate** (puts the real plate back now), **Car Contract** (sell your car to a player next to you for a price; both sign; money and keys move).
 
@@ -61,6 +63,7 @@ Keep `qbx:vehiclePersistenceType` on `semi` (Qbox's default). With `full`, qbx_c
 - **Spawn points**: add one where you stand (or where your vehicle is, with its heading). The first free one is used
 - **Map blip**: on/off, sprite, colour, size
 - **Fleet vehicles** (job garages): add, edit, reorder, delete
+- **Interior**: pick an interior, **set the entrance door** where you stand outside, **set the entry point** inside, and add, move or delete **bays** where you stand (or where your vehicle is, with its heading). Teleport inside / to the door to check them. Exits use the garage's spawn points
 - **Save** / **Delete garage** (cars stored there move to the default garage) / **Close without saving**
 
 While you edit, the zone and the spawn points are drawn in the world.

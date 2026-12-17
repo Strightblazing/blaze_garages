@@ -22,6 +22,13 @@ local function validate(g)
         if not z.coords or not z.size or (z.size.x or 0) <= 0 or (z.size.y or 0) <= 0 then return 'draw the zone first' end
     end
     if type(g.spawns) ~= 'table' or #g.spawns == 0 then return 'add at least one spawn point' end
+    if type(g.interior) == 'table' then
+        if g.type == 'depot' then return 'a depot can\'t have an interior' end
+        local i = g.interior
+        if not i.door then return 'interior: set the entrance door (outside)' end
+        if not i.entry then return 'interior: set the entry point inside' end
+        if type(i.bays) ~= 'table' or #i.bays == 0 then return 'interior: add at least one bay' end
+    end
     for _, f in ipairs(g.fleet or {}) do
         if type(f.model) ~= 'string' or f.model == '' then return 'a fleet vehicle has no model' end
     end

@@ -136,7 +136,7 @@ function BG.inZone(zone, point, pad)
     return math.abs(lx) <= s.x / 2 + pad and math.abs(ly) <= s.y / 2 + pad and math.abs(point.z - c.z) <= s.z / 2 + pad
 end
 
---- Copy a garage into a JSON-safe table (vectors -> {x,y,z,w}); `full` keeps server-only fields out when false
+--- Copy a garage into a JSON-safe table (vectors -> {x,y,z,w}). Also normalises fields, so it is used both ways.
 function BG.serialize(g)
     local zone
     if g.zone then
@@ -157,8 +157,14 @@ function BG.serialize(g)
             extras = f.extras, plate = f.plate, fuel = tonumber(f.fuel), color1 = tonumber(f.color1), color2 = tonumber(f.color2),
         }
     end
+    local interior
+    if type(g.interior) == 'table' and g.interior.preset then
+        local bays = {}
+        for i, b in ipairs(g.interior.bays or {}) do bays[i] = BG.plain(b) end
+        interior = { preset = g.interior.preset, door = BG.plain(g.interior.door), entry = BG.plain(g.interior.entry), bays = bays }
+    end
     return {
-        id = g.id, label = g.label, type = g.type, vehicleType = g.vehicleType,
+        id = g.id, label = g.label, type = g.type, vehicleType = g.vehicleType, interior = interior,
         job = g.job, gang = g.gang, minGrade = tonumber(g.minGrade) or 0, requireDuty = g.requireDuty == true,
         shared = g.shared == true, enabled = g.enabled ~= false,
         zone = zone, spawns = spawns, fleet = fleet,
@@ -177,6 +183,10 @@ function BG.deserialize(t)
         end
     end
     for i, s in ipairs(g.spawns) do g.spawns[i] = BG.v4(s) end
+    if g.interior then
+        g.interior.door, g.interior.entry = BG.v4(g.interior.door), BG.v4(g.interior.entry)
+        for i, b in ipairs(g.interior.bays) do g.interior.bays[i] = BG.v4(b) end
+    end
     g.vehicleType = g.vehicleType or 'car'
     g.type = g.type or 'public'
     return g

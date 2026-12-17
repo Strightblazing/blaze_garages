@@ -32,10 +32,27 @@ local function parking(vehicle)
     return vehicle and g and g.type ~= 'depot' and cache.seat == -1
 end
 
+local door -- id of the interior garage whose door we stand at
+
+function Zones.door() return door end
+
 local function refresh(vehicle)
     if vehicle == nil then vehicle = cache.vehicle end
+    if Interior.active() then return end -- the interior draws its own prompts
+    if door and not vehicle and garages[door] then
+        -- at an interior garage's door, on foot: '[E] Enter garage' wins over the zone prompt
+        lib.removeRadialItem('blaze_garages_open')
+        lib.removeRadialItem('blaze_garages_park')
+        UI.textUI(('[%s] %s'):format(Config.Interact.keybind, T('prompt_enter')), { icon = 'door-open' })
+        if Config.Interact.radial then
+            lib.addRadialItem({ id = 'blaze_garages_enter', icon = 'door-open', label = T('prompt_enter'),
+                onSelect = function() if door then Interior.enter(door) end end })
+        end
+        return
+    end
+    lib.removeRadialItem('blaze_garages_enter')
     if not current then
-        if Config.Interact.key then UI.textUI(false) end
+        UI.textUI(false)
         if Config.Interact.radial then
             lib.removeRadialItem('blaze_garages_open')
             lib.removeRadialItem('blaze_garages_park')
@@ -47,6 +64,8 @@ local function refresh(vehicle)
     if Config.Interact.key then
         local text = park and T('prompt_park') or (g.type == 'depot' and T('prompt_depot') or T('prompt_open'))
         UI.textUI(('[%s] %s'):format(Config.Interact.keybind, text), { icon = park and 'square-parking' or 'warehouse' })
+    else
+        UI.textUI(false)
     end
     if Config.Interact.radial then
         if park then
@@ -62,20 +81,27 @@ local function refresh(vehicle)
 end
 Zones.refresh = refresh
 
-lib.onCache('vehicle', function(v) if current then SetTimeout(0, function() refresh(v or false) end) end end)
+function Zones.setDoor(id)
+    door = id
+    refresh()
+end
+
+lib.onCache('vehicle', function(v) if current or door then SetTimeout(0, function() refresh(v or false) end) end end)
 lib.onCache('seat', function() if current then SetTimeout(0, function() refresh() end) end end)
 
-if Config.Interact.key then
-    lib.addKeybind({
-        name = 'blaze_garages_use',
-        description = T('keybind_desc'),
-        defaultKey = Config.Interact.keybind,
-        onPressed = function()
-            if not current or IsPauseMenuActive() or Menu.busy then return end
-            if parking(cache.vehicle) then Park.park(current) else Menu.open(current) end
-        end,
-    })
-end
+-- The E key (players can rebind it). Always registered: interiors use it even when Config.Interact.key is off.
+lib.addKeybind({
+    name = 'blaze_garages_use',
+    description = T('keybind_desc'),
+    defaultKey = Config.Interact.keybind,
+    onPressed = function()
+        if IsPauseMenuActive() or Menu.busy then return end
+        if Interior.active() then return Interior.press() end
+        if door and not cache.vehicle then return Interior.enter(door) end
+        if not current or not Config.Interact.key then return end
+        if parking(cache.vehicle) then Park.park(current) else Menu.open(current) end
+    end,
+})
 
 ---------------------------------------------------------------------------------------------------
 -- Zones + blips
@@ -135,10 +161,12 @@ end
 local function set(id, data)
     removeZone(id)
     removeBlip(id)
+    Interior.removeDoor(id)
     garages[id] = data and BG.deserialize(data) or nil
     if garages[id] then
         makeZone(garages[id])
         makeBlip(garages[id])
+        Interior.setDoor(garages[id])
     end
 end
 
@@ -147,6 +175,7 @@ function Zones.load()
     for id in pairs(garages) do set(id, nil) end
     for id, data in pairs(list) do set(id, data) end
     loaded = true
+    Interior.rescue()
 end
 
 function Zones.unload()

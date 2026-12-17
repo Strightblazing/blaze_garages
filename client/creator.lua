@@ -63,6 +63,21 @@ local function drawSpawns(spawns)
     end
 end
 
+local function drawInterior(i)
+    if not i then return end
+    if i.door then
+        DrawMarker(1, i.door.x, i.door.y, i.door.z - 1.0, 0, 0, 0, 0, 0, 0, 1.2, 1.2, 0.6, 255, 200, 0, 150, false, false, 2, false, nil, nil, false)
+    end
+    if i.entry then
+        DrawMarker(1, i.entry.x, i.entry.y, i.entry.z - 1.0, 0, 0, 0, 0, 0, 0, 1.2, 1.2, 0.6, 46, 204, 113, 150, false, false, 2, false, nil, nil, false)
+    end
+    for _, b in ipairs(i.bays or {}) do
+        DrawMarker(36, b.x, b.y, b.z + 0.6, 0.0, 0.0, 0.0, 0.0, 0.0, b.w + 180.0, 1.2, 1.2, 1.2, 46, 204, 113, 180, false, false, 2, false, nil, nil, false)
+        local r = math.rad(b.w)
+        line(vec3(b.x, b.y, b.z), vec3(b.x - math.sin(r) * 2.5, b.y + math.cos(r) * 2.5, b.z), 46, 204, 113)
+    end
+end
+
 local function startDrawing(draft)
     if drawing then drawing = draft return end
     drawing = draft
@@ -71,8 +86,12 @@ local function startDrawing(draft)
             if not tool then
                 drawZone(drawing.zone)
                 drawSpawns(drawing.spawns)
+                drawInterior(drawing.interior)
+                -- stop drawing once far from the zone AND from the interior (you may be inside it, far below)
+                local me = GetEntityCoords(cache.ped)
                 local c = drawing.zone and BG.zoneCenter(drawing.zone)
-                if c and #(GetEntityCoords(cache.ped) - c) > 400.0 then drawing = nil end
+                local e = drawing.interior and drawing.interior.entry
+                if c and #(me - c) > 400.0 and (not e or #(me - vec3(e.x, e.y, e.z)) > 400.0) then drawing = nil end
             end
             Wait(0)
         end
@@ -324,6 +343,97 @@ function Creator.fleetMenu(draft, oldId)
         onExit = function() edit(draft, oldId) end })
 end
 
+---------------------------------------------------------------------------------------------------
+-- Interior
+---------------------------------------------------------------------------------------------------
+local function here(lift)
+    local e = cache.vehicle or cache.ped
+    local p = GetEntityCoords(e)
+    local z = cache.vehicle and p.z or (p.z - (lift or 0.0))
+    return vec4(BG.round(p.x), BG.round(p.y), BG.round(z), BG.round(GetEntityHeading(e)))
+end
+
+local function tp(c)
+    SetEntityCoords(cache.ped, c.x, c.y, c.z, false, false, false, false)
+    if c.w then SetEntityHeading(cache.ped, c.w) end
+end
+
+local function baysMenu(draft, oldId)
+    local i = draft.interior
+    local opts = {
+        { title = T('c_bay_add'), description = T('c_bay_add_desc'), icon = 'plus', onSelect = function()
+            i.bays[#i.bays + 1] = here(0.6) -- bays sit a little above the floor, like GTA's own
+            baysMenu(draft, oldId)
+        end },
+    }
+    for n, b in ipairs(i.bays) do
+        opts[#opts + 1] = {
+            title = T('c_bay_n', n), description = ('%.1f, %.1f, %.1f · %.0f°'):format(b.x, b.y, b.z, b.w), icon = 'square-parking', arrow = true,
+            onSelect = function()
+                UI.context({ id = 'blaze_garages_c_bay', title = T('c_bay_n', n), menu = 'blaze_garages_c_bays', options = {
+                    { title = T('c_teleport'), icon = 'person-walking-arrow-right', onSelect = function() tp(b) baysMenu(draft, oldId) end },
+                    { title = T('c_bay_move'), icon = 'location-crosshairs', onSelect = function() i.bays[n] = here(0.6) baysMenu(draft, oldId) end },
+                    { title = T('c_delete'), icon = 'trash', onSelect = function() table.remove(i.bays, n) baysMenu(draft, oldId) end },
+                } })
+            end,
+        }
+    end
+    UI.context({ id = 'blaze_garages_c_bays', title = T('c_bays'), menu = 'blaze_garages_c_interior', options = opts,
+        onExit = function() Creator.interiorMenu(draft, oldId) end })
+end
+
+local function presetMenu(draft, oldId)
+    local opts = {
+        { title = T('c_interior_none'), icon = 'ban', onSelect = function() draft.interior = nil Creator.interiorMenu(draft, oldId) end },
+    }
+    for _, key in ipairs(BG.InteriorOrder) do
+        local p = BG.Interiors[key]
+        opts[#opts + 1] = {
+            title = p.label, description = T('c_interior_bays', #p.bays) .. ((p.vehicleType ~= draft.vehicleType) and (' · ' .. T('c_interior_type', p.vehicleType)) or ''),
+            icon = 'warehouse', onSelect = function()
+                local old = draft.interior or {}
+                local bays = {}
+                for n, b in ipairs(p.bays) do bays[n] = b end
+                draft.interior = { preset = key, door = old.door, entry = p.entry or old.entry, bays = bays }
+                Creator.interiorMenu(draft, oldId)
+            end,
+        }
+    end
+    UI.context({ id = 'blaze_garages_c_preset', title = T('c_interior_pick'), menu = 'blaze_garages_c_interior', options = opts })
+end
+
+function Creator.interiorMenu(draft, oldId)
+    local i = draft.interior
+    local preset = i and BG.Interiors[i.preset]
+    local opts = {
+        { title = T('c_interior_preset'), description = preset and preset.label or T('c_interior_none'), icon = 'warehouse', arrow = true,
+            onSelect = function() presetMenu(draft, oldId) end },
+    }
+    if i then
+        opts[#opts + 1] = { title = T('c_door_set'), description = i.door and T('c_set') or T('c_door_desc'), icon = 'door-open',
+            iconColor = i.door and '#2ecc71' or '#e67e22', onSelect = function()
+                if cache.vehicle then BG.notify('get_out_first', 'error') return Creator.interiorMenu(draft, oldId) end
+                i.door = here(0.0)
+                Creator.interiorMenu(draft, oldId)
+            end }
+        opts[#opts + 1] = { title = T('c_entry_set'), description = i.entry and T('c_set') or T('c_entry_desc'), icon = 'person-walking',
+            iconColor = i.entry and '#2ecc71' or '#e67e22', onSelect = function()
+                i.entry = here(0.0)
+                Creator.interiorMenu(draft, oldId)
+            end }
+        opts[#opts + 1] = { title = T('c_bays'), description = T('c_interior_bays', #i.bays), icon = 'square-parking', arrow = true,
+            iconColor = #i.bays > 0 and '#2ecc71' or '#e67e22', onSelect = function() baysMenu(draft, oldId) end }
+        if i.entry then
+            opts[#opts + 1] = { title = T('c_tp_inside'), icon = 'person-walking-arrow-right', onSelect = function() tp(i.entry) Creator.interiorMenu(draft, oldId) end }
+        end
+        if i.door then
+            opts[#opts + 1] = { title = T('c_tp_door'), icon = 'person-walking-arrow-loop-left', onSelect = function() tp(i.door) Creator.interiorMenu(draft, oldId) end }
+        end
+    end
+    UI.context({ id = 'blaze_garages_c_interior', title = T('c_interior'), menu = 'blaze_garages_c_edit', options = opts,
+        onExit = function() edit(draft, oldId) end })
+end
+
 local function save(draft, oldId)
     local ok, res = lib.callback.await('blaze_garages:creatorSave', false, BG.serialize(draft), oldId)
     if ok then
@@ -356,6 +466,11 @@ function edit(draft, oldId)
         { title = T('c_spawns'), description = T('c_spawns_desc', #draft.spawns), icon = 'location-dot', arrow = true, onSelect = function() spawnsMenu(draft, oldId) end },
         { title = T('c_blip'), description = draft.blip and draft.blip.enabled and T('on') or T('off'), icon = 'map-pin', onSelect = function() blipInput(draft, oldId) end },
     }
+    if draft.type ~= 'depot' then
+        local i = draft.interior
+        opts[#opts + 1] = { title = T('c_interior'), description = i and (BG.Interiors[i.preset] and BG.Interiors[i.preset].label or i.preset) or T('c_interior_desc'),
+            icon = 'door-open', arrow = true, onSelect = function() Creator.interiorMenu(draft, oldId) end }
+    end
     if draft.type == 'job' then
         opts[#opts + 1] = { title = T('c_fleet'), description = T('c_fleet_desc', #draft.fleet), icon = 'shield-halved', arrow = true, onSelect = function() Creator.fleetMenu(draft, oldId) end }
     end

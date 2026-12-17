@@ -1,0 +1,293 @@
+-- Interior garages (client): the door outside, the private interior with your cars in the bays, the info card when
+-- you walk up to a car, and driving one out. Only runs a check loop (4 times a second) while you are inside.
+Interior = {}
+
+local doors = {}     -- garage id -> door zone
+local active         -- { g, cars = {...}, page, shown = { [veh] = entry }, mode, key }
+
+local CARD_KEY       -- what the text card shows right now (so it's only redrawn when it changes)
+
+function Interior.active() return active ~= nil end
+
+---------------------------------------------------------------------------------------------------
+-- Door outside
+---------------------------------------------------------------------------------------------------
+function Interior.removeDoor(id)
+    if doors[id] then doors[id]:remove() doors[id] = nil end
+    if Zones.door() == id then Zones.setDoor(nil) end
+end
+
+function Interior.setDoor(g)
+    Interior.removeDoor(g.id)
+    local i = g.interior
+    if not g.enabled or not i or not i.door or not i.entry or #(i.bays or {}) == 0 then return end
+    doors[g.id] = lib.zones.sphere({
+        coords = vec3(i.door.x, i.door.y, i.door.z), radius = Config.Interior.doorRadius, debug = Config.Debug,
+        onEnter = function()
+            CreateThread(function()
+                if Zones.canSee(g) then Zones.setDoor(g.id) end
+            end)
+        end,
+        onExit = function() if Zones.door() == g.id then Zones.setDoor(nil) end end,
+    })
+end
+
+---------------------------------------------------------------------------------------------------
+-- Info card
+---------------------------------------------------------------------------------------------------
+local function upgrades(p)
+    local out = {}
+    local function lvl(key, name) if (tonumber(p[key]) or -1) >= 0 then out[#out + 1] = ('%s %d'):format(name, p[key] + 1) end end
+    lvl('modEngine', T('up_engine'))
+    lvl('modBrakes', T('up_brakes'))
+    lvl('modTransmission', T('up_transmission'))
+    lvl('modSuspension', T('up_suspension'))
+    if p.modTurbo then out[#out + 1] = T('up_turbo') end
+    if (tonumber(p.modArmor) or -1) >= 0 then out[#out + 1] = T('up_armor', (p.modArmor + 1) * 20) end
+    if (tonumber(p.modLivery) or -1) >= 0 or (tonumber(p.livery) or -1) > 0 then out[#out + 1] = T('up_livery') end
+    if type(p.neonEnabled) == 'table' then
+        for _, on in pairs(p.neonEnabled) do if on then out[#out + 1] = T('up_neon') break end end
+    end
+    if (tonumber(p.windowTint) or -1) > 0 then out[#out + 1] = T('up_tint') end
+    return out
+end
+
+local function card(e, prompt)
+    local lines = {}
+    if prompt then lines[#lines + 1] = prompt end
+    local plate = e.plate .. (e.plate ~= e.realPlate and (' · ' .. T('fake_plate_tag')) or '')
+    lines[#lines + 1] = ('**%s** · %s'):format(BG.carName(e), plate)
+    local eng, _ = BG.conditionText(e.engine)
+    local bod, _ = BG.conditionText(e.body)
+    lines[#lines + 1] = T('card_health', e.fuel, e.engine, eng, e.body, bod)
+    local extra = T('dirt') .. ': ' .. BG.dirtText(e.dirt or 0)
+    if (e.tyres or 0) > 0 then extra = extra .. ' · ' .. T('tyres_burst', e.tyres) end
+    lines[#lines + 1] = extra
+    local up = upgrades(e.props or {})
+    if #up > 0 then lines[#lines + 1] = table.concat(up, ' · ') end
+    return table.concat(lines, '  \n')
+end
+
+local function show(key, text, icon)
+    if key and key == CARD_KEY then return end
+    CARD_KEY = key
+    if text then UI.textUI(text, { icon = icon or 'car' }) else UI.textUI(false) end
+end
+
+---------------------------------------------------------------------------------------------------
+-- Cars in the bays
+---------------------------------------------------------------------------------------------------
+local function clearCars()
+    if not active then return end
+    for veh in pairs(active.shown) do if DoesEntityExist(veh) then DeleteEntity(veh) end end
+    active.shown = {}
+end
+
+local function placeCars()
+    clearCars()
+    local bays = active.g.interior.bays
+    local first = (active.page - 1) * #bays
+    for i, bay in ipairs(bays) do
+        local e = active.cars[first + i]
+        if not e then break end
+        local hash = joaat(e.model)
+        if IsModelInCdimage(hash) and pcall(lib.requestModel, hash, 8000) then
+            local veh = CreateVehicle(hash, bay.x, bay.y, bay.z, bay.w, false, false)
+            SetModelAsNoLongerNeeded(hash)
+            SetVehicleOnGroundProperly(veh)
+            lib.setVehicleProperties(veh, e.props or {})
+            SetVehicleDoorsLocked(veh, 1)
+            SetVehicleEngineOn(veh, false, true, true)
+            SetVehicleUndriveable(veh, true)
+            SetVehRadioStation(veh, 'OFF')
+            active.shown[veh] = e
+        end
+    end
+end
+
+local function pages()
+    return math.max(1, math.ceil(#active.cars / #active.g.interior.bays))
+end
+
+---------------------------------------------------------------------------------------------------
+-- In / out
+---------------------------------------------------------------------------------------------------
+local function fadeOut() DoScreenFadeOut(400) while not IsScreenFadedOut() do Wait(0) end end
+local function fadeIn() DoScreenFadeIn(500) end
+
+local function loadAt(coords)
+    RequestCollisionAtCoord(coords.x, coords.y, coords.z)
+    local interior = GetInteriorAtCoords(coords.x, coords.y, coords.z)
+    if interior ~= 0 then
+        PinInteriorInMemory(interior)
+        local t = GetGameTimer() + 4000
+        while not IsInteriorReady(interior) and GetGameTimer() < t do Wait(50) end
+    end
+    local t = GetGameTimer() + 3000
+    while not HasCollisionLoadedAroundEntity(cache.ped) and GetGameTimer() < t do Wait(50) end
+end
+
+local function teleport(c)
+    SetEntityCoords(cache.ped, c.x, c.y, c.z, false, false, false, false)
+    if c.w then SetEntityHeading(cache.ped, c.w) end
+end
+
+local loop -- forward
+
+function Interior.enter(id)
+    local g = Zones.get(id)
+    if active or not g or not g.interior or Menu.busy then return end
+    Menu.busy = true
+    local data = lib.callback.await('blaze_garages:enterInterior', false, id)
+    if not data then Menu.busy = false return end
+    fadeOut()
+    UI.textUI(false)
+    active = { g = g, cars = data.cars or {}, page = 1, shown = {} }
+    FreezeEntityPosition(cache.ped, true)
+    teleport(g.interior.entry)
+    loadAt(g.interior.entry)
+    FreezeEntityPosition(cache.ped, false)
+    placeCars()
+    Menu.busy = false
+    fadeIn()
+    if #active.cars == 0 then BG.notify('interior_empty') end
+    CARD_KEY = nil
+    CreateThread(loop)
+end
+
+--- Back out through the door (on foot)
+function Interior.leave()
+    if not active then return end
+    local door = lib.callback.await('blaze_garages:exitInterior', false) or active.g.interior.door
+    fadeOut()
+    clearCars()
+    active = nil
+    show(nil, nil)
+    teleport(door)
+    loadAt(door)
+    fadeIn()
+    Zones.refresh()
+end
+
+--- Drive the car you sit in out of the garage
+local function driveOut(e)
+    if Menu.busy then return end
+    Menu.busy = true
+    fadeOut()
+    show(nil, nil)
+    TaskLeaveVehicle(cache.ped, cache.vehicle, 16)
+    Wait(50)
+    clearCars()
+    local ok, stillInside = lib.callback.await('blaze_garages:driveOut', false, e.id)
+    if stillInside then
+        -- nothing happened: put the cars back
+        placeCars()
+        Menu.busy = false
+        fadeIn()
+        return
+    end
+    active = nil
+    if ok then BG.waitFor(function() if cache.vehicle then return true end end, 6000) end
+    Menu.busy = false
+    fadeIn()
+    Zones.refresh()
+end
+
+--- The exit: leave, or show the next cars when there are more than bays
+local function exitMenu()
+    if pages() <= 1 then return Interior.leave() end
+    local opts = { { title = T('interior_leave'), icon = 'door-open', onSelect = Interior.leave } }
+    for p = 1, pages() do
+        local from = (p - 1) * #active.g.interior.bays + 1
+        local to = math.min(#active.cars, p * #active.g.interior.bays)
+        opts[#opts + 1] = { title = T('interior_page', from, to), icon = 'car', disabled = p == active.page, onSelect = function()
+            fadeOut()
+            active.page = p
+            placeCars()
+            fadeIn()
+        end }
+    end
+    UI.context({ id = 'blaze_garages_interior', title = active.g.label, options = opts })
+end
+
+--- E while inside
+function Interior.press()
+    if not active or Menu.busy then return end
+    if active.mode == 'drive' then
+        local e = active.shown[cache.vehicle]
+        if e then driveOut(e) end
+    elseif active.mode == 'exit' then
+        exitMenu()
+    end
+end
+
+function loop()
+    local range = Config.Interior.infoRange
+    while active do
+        local ped = cache.ped
+        local pos = GetEntityCoords(ped)
+        local entry = active.g.interior.entry
+        local veh = cache.vehicle
+        local e = veh and active.shown[veh]
+        if e and cache.seat == -1 then
+            active.mode = 'drive'
+            show('drive' .. e.id, card(e, ('[%s] %s'):format(Config.Interact.keybind, T('interior_drive_out'))), 'car')
+        elseif #(pos - vec3(entry.x, entry.y, entry.z)) < 1.6 and not veh then
+            active.mode = 'exit'
+            local text = pages() > 1 and T('interior_exit_more') or T('interior_exit')
+            show('exit', ('[%s] %s'):format(Config.Interact.keybind, text), 'door-open')
+        else
+            active.mode = nil
+            local best, bestD
+            if Config.Interior.infoCard and not veh then
+                for v, entry2 in pairs(active.shown) do
+                    if DoesEntityExist(v) then
+                        local d = #(pos - GetEntityCoords(v))
+                        if d < range and (not bestD or d < bestD) then best, bestD = entry2, d end
+                    end
+                end
+            end
+            if best then show('card' .. best.id, card(best), 'circle-info') else show(nil, nil) end
+        end
+        -- the player fell out of the world / got moved away: take them out
+        if #(pos - vec3(entry.x, entry.y, entry.z)) > 250.0 and active and not Menu.busy then
+            lib.callback.await('blaze_garages:exitInterior', false)
+            clearCars()
+            active = nil
+            show(nil, nil)
+        end
+        Wait(250)
+    end
+    CARD_KEY = nil
+end
+
+---------------------------------------------------------------------------------------------------
+-- Safety: resource restart / logged out inside
+---------------------------------------------------------------------------------------------------
+RegisterNetEvent('blaze_garages:client:leftInterior', function(door)
+    if not active then return end
+    clearCars()
+    active = nil
+    show(nil, nil)
+    if door then teleport(door) end
+end)
+
+AddEventHandler('onResourceStop', function(res)
+    if res ~= BG.RES or not active then return end
+    for veh in pairs(active.shown) do if DoesEntityExist(veh) then DeleteEntity(veh) end end
+    if active.g.interior.door then teleport(active.g.interior.door) end
+end)
+
+--- Logged in standing inside a garage interior (left the game inside): put them at that garage's door
+function Interior.rescue()
+    if active then return end
+    local pos = GetEntityCoords(cache.ped)
+    for _, g in pairs(Zones.all()) do
+        local i = g.interior
+        -- only underground interiors (the GTA Online garages sit below the map); office floors are real buildings
+        if i and i.entry and i.door and i.entry.z < -30.0 and #(pos - vec3(i.entry.x, i.entry.y, i.entry.z)) < 60.0 then
+            teleport(i.door)
+            return
+        end
+    end
+end

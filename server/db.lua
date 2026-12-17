@@ -94,7 +94,10 @@ function DB.setMeta(k, v)
 end
 
 -- Columns read for a vehicle row everywhere (one place, so every query returns the same shape)
-DB.VEH_COLS = 'id, citizenid, vehicle, plate, fakeplate, garage, state, fuel, engine, body, depotprice, nickname, job_owner'
+-- dirt and burst tyres come out of the saved props (mods JSON), so menus show them without loading the whole props
+DB.VEH_COLS = [[id, citizenid, vehicle, plate, fakeplate, garage, state, fuel, engine, body, depotprice, nickname, job_owner,
+    IF(JSON_VALID(mods), JSON_EXTRACT(mods, '$.dirtLevel'), NULL) AS dirt,
+    IF(JSON_VALID(mods), JSON_LENGTH(mods, '$.tyres'), NULL) AS tyres]]
 
 --- One vehicle row by id
 function DB.vehicle(id)

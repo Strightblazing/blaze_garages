@@ -45,6 +45,15 @@ Config.Spawn = {
     preview = true,          -- 'Preview' button in the vehicle menu: look at the car before taking it out
 }
 
+-- Interior garages (set per garage in /garagecreator > Interior): walk in through a door and your stored vehicles
+-- stand in the bays of a GTA interior; get in one and drive it out. Each player gets a private copy.
+Config.Interior = {
+    doorRadius = 1.5,   -- how close to the door '[E] Enter garage' shows
+    maxCars = 40,       -- most vehicles loaded when you walk in (more than the bays: '[E] at the exit' shows the next ones)
+    infoCard = true,    -- walk up to a car: name, plate, fuel, engine, body, dirt, tyres and upgrades
+    infoRange = 3.0,    -- metres
+}
+
 -- Saving: the server saves every vehicle that is out (fuel, engine, body) this often, and on resource stop and
 -- server shutdown. Full mods are saved when the car is parked.
 Config.AutoSaveMinutes = 5

@@ -101,6 +101,8 @@ function Vehicles.entry(row, here)
         id = row.id, model = row.vehicle, label = BG.vehicleLabel(row.vehicle), nickname = row.nickname,
         plate = BG.trimPlate(row.fakeplate or row.plate), realPlate = BG.trimPlate(row.plate),
         fuel = math.floor(tonumber(row.fuel) or 100), engine = pct(row.engine), body = pct(row.body),
+        dirt = math.max(0, math.min(100, math.floor((tonumber(row.dirt) or 0) / 15 * 100 + 0.5))),
+        tyres = tonumber(row.tyres) or 0,
         state = row.state, garage = row.garage, garageLabel = g and g.label or row.garage,
         here = here, jobOwner = row.job_owner, citizenid = row.citizenid,
         known = BG.vehicleInfo(row.vehicle) ~= nil,
@@ -232,10 +234,9 @@ function Vehicles.spawnRow(src, g, row, spawn)
     return veh
 end
 
-lib.callback.register('blaze_garages:takeOut', function(src, garageId, id)
-    local g, why = Access.useGarage(src, garageId)
-    if not g then notify(src, why) return false end
-    if g.type == 'depot' then return Depot.release(src, g, id) end
+--- Take a stored vehicle out of garage g (menu, or driving it out of an interior). The caller checked access.
+--- beforeSpawn(): optional, runs once every check passed, right before the spawn (interior: leave the instance).
+function Vehicles.takeOutRow(src, g, id, beforeSpawn)
     id = tonumber(id)
     if not id or not Vehicles.lock(id) then return false end
 
@@ -246,6 +247,7 @@ lib.callback.register('blaze_garages:takeOut', function(src, garageId, id)
         if BG.modelGarageType(row.vehicle) ~= g.vehicleType then notify(src, 'wrong_type') return false end
         local spawn = Vehicles.freeSpawn(g)
         if not spawn then notify(src, 'spawn_blocked') return false end
+        if beforeSpawn then beforeSpawn(spawn) end
 
         local claimed = MySQL.update.await('UPDATE player_vehicles SET state = 0 WHERE id = ? AND state = 1', { id })
         if claimed ~= 1 then notify(src, 'not_here') return false end
@@ -262,6 +264,13 @@ lib.callback.register('blaze_garages:takeOut', function(src, garageId, id)
     Vehicles.unlock(id)
     if not ok then print(('^1[%s]^7 takeOut error: %s'):format(BG.RES, res)) return false end
     return res
+end
+
+lib.callback.register('blaze_garages:takeOut', function(src, garageId, id)
+    local g, why = Access.useGarage(src, garageId)
+    if not g then notify(src, why) return false end
+    if g.type == 'depot' then return Depot.release(src, g, id) end
+    return Vehicles.takeOutRow(src, g, id)
 end)
 
 ---------------------------------------------------------------------------------------------------

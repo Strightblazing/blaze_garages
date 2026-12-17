@@ -32,6 +32,7 @@ shared_scripts {
     '@qbx_core/modules/lib.lua',
     'config.lua',
     'shared/util.lua',
+    'shared/interiors.lua',
     'shared/starter.lua',
     'shared/economy.lua', -- fees from Blaze Economy when it's running
     'bridge/ui.lua',
@@ -44,6 +45,7 @@ client_scripts {
     'client/menu.lua',
     'client/preview.lua',
     'client/park.lua',
+    'client/interior.lua',
     'client/mycars.lua',
     'client/impound.lua',
     'client/items.lua',
@@ -60,6 +62,7 @@ server_scripts {
     'server/access.lua',
     'server/vehicles.lua',
     'server/fleet.lua',
+    'server/interior.lua',
     'server/depot.lua',
     'server/mycars.lua',
     'server/items.lua',

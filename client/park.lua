@@ -10,7 +10,7 @@ function Park.park(garageId)
     local netId = NetworkGetNetworkIdFromEntity(veh)
 
     TaskLeaveVehicle(cache.ped, veh, 0)
-    lib.waitFor(function() if not IsPedInAnyVehicle(cache.ped, false) then return true end end, nil, 3000)
+    BG.waitFor(function() if not IsPedInAnyVehicle(cache.ped, false) then return true end end, 3000)
     Wait(300) -- doors closing
 
     lib.callback.await('blaze_garages:park', false, garageId, netId, props)
