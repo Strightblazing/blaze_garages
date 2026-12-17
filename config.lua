@@ -141,6 +141,8 @@ Config.Items = {
 -- Creator
 ---------------------------------------------------------------------------------------------------
 Config.Creator = {
+    wallAlpha = 70,     -- zone preview: see-through coloured walls (0-255)
+    floorAlpha = 45,    -- zone preview: coloured floor (0-255)
     zoneHeight = 6.0,       -- default zone height (metres)
     boxSize = { car = 12.0, air = 30.0, sea = 25.0 },
     blip = {                -- default blip per vehicle type / garage type

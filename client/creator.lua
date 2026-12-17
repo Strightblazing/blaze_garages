@@ -29,9 +29,16 @@ local function boxCorners(zone)
     return out, c.z - s.z / 2, c.z + s.z / 2
 end
 
+--- Both faces of a triangle (DrawPoly only draws the side it faces)
+local function tri(p1, p2, p3, r, g, b, a)
+    DrawPoly(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, p3.x, p3.y, p3.z, r, g, b, a)
+    DrawPoly(p3.x, p3.y, p3.z, p2.x, p2.y, p2.z, p1.x, p1.y, p1.z, r, g, b, a)
+end
+
+--- A zone in full colour: see-through walls and floor, solid edges. rgb defaults to orange (the one being edited)
 local function drawZone(zone, extra, rgb)
     if not zone then return end
-    local pts, lo, hi = {}, nil, nil
+    local pts = {}
     if zone.kind == 'poly' then
         local half = (zone.thickness or Config.Creator.zoneHeight) / 2
         local all = {}
@@ -39,20 +46,40 @@ local function drawZone(zone, extra, rgb)
         if extra then all[#all + 1] = extra end
         for i, p in ipairs(all) do pts[i] = { p = vec2(p.x, p.y), lo = p.z - half, hi = p.z + half } end
     else
-        local corners
-        corners, lo, hi = boxCorners(zone)
+        local corners, lo, hi = boxCorners(zone)
         for i, p in ipairs(corners) do pts[i] = { p = p, lo = lo, hi = hi } end
     end
     local n = #pts
+    if n == 0 then return end
+    local r, g, bl = 255, 140, 0
+    if rgb then r, g, bl = rgb[1], rgb[2], rgb[3] end
+    local wall = Config.Creator.wallAlpha or 70
+    local floor = Config.Creator.floorAlpha or 45
+
+    -- floor: a fan from the middle (exact for boxes and normal shapes)
+    if n >= 3 then
+        local cx, cy, cz = 0.0, 0.0, 0.0
+        for _, p in ipairs(pts) do cx, cy, cz = cx + p.p.x, cy + p.p.y, cz + p.lo end
+        local mid = vec3(cx / n, cy / n, cz / n + 0.05)
+        for i = 1, n do
+            local a, b = pts[i], pts[i % n + 1]
+            tri(mid, vec3(a.p.x, a.p.y, a.lo + 0.05), vec3(b.p.x, b.p.y, b.lo + 0.05), r, g, bl, floor)
+        end
+    end
+
     for i = 1, n do
         local a, b = pts[i], pts[i % n + 1]
-        local r, g, bl = 255, 140, 0
-        if rgb then r, g, bl = rgb[1], rgb[2], rgb[3] end
+        local al, ah = vec3(a.p.x, a.p.y, a.lo), vec3(a.p.x, a.p.y, a.hi)
+        local bl_, bh = vec3(b.p.x, b.p.y, b.lo), vec3(b.p.x, b.p.y, b.hi)
         if n > 1 then
-            line(vec3(a.p.x, a.p.y, a.lo), vec3(b.p.x, b.p.y, b.lo), r, g, bl)
-            line(vec3(a.p.x, a.p.y, a.hi), vec3(b.p.x, b.p.y, b.hi), r, g, bl)
+            -- wall
+            tri(al, bl_, bh, r, g, bl, wall)
+            tri(al, bh, ah, r, g, bl, wall)
+            -- edges
+            line(al, bl_, r, g, bl)
+            line(ah, bh, r, g, bl)
         end
-        line(vec3(a.p.x, a.p.y, a.lo), vec3(a.p.x, a.p.y, a.hi), rgb and r or 255, rgb and g or 60, rgb and bl or 0)
+        line(al, ah, 255, 255, 255) -- corner posts in white so corners stand out
     end
 end
 
