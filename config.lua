@@ -53,6 +53,8 @@ Config.Interior = {
     maxCars = 40,       -- most vehicles loaded when you walk in (more than the bays: '[E] at the exit' shows the next ones)
     infoCard = true,    -- walk up to a car: name, plate, fuel, engine, body, dirt, tyres and upgrades
     infoRange = 3.0,    -- metres
+    autoDriveOut = true, -- get in the driver seat: you get the keys and drive off outside (false: press E to drive out)
+    keysTime = 1200,    -- ms in the seat before you drive off (time to change your mind and get out)
 }
 
 -- Saving: the server saves every vehicle that is out (fuel, engine, body) this often, and on resource stop and

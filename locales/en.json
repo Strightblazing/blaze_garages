@@ -314,5 +314,6 @@
     "admin_give_failed": "Could not give the vehicle: %s",
     "admin_given": "Gave %s (%s), stored at %s",
     "admin_cleaned": "%s rows cleaned",
-    "transfer_nearest": "Transfer to the nearest garage"
+    "transfer_nearest": "Transfer to the nearest garage",
+    "interior_getting_keys": "Getting the keys..."
 }

@@ -197,20 +197,21 @@ function Vehicles.freeSpawn(g)
 end
 
 --- Spawn a vehicle for a player at a garage. props must carry the plate to show. Returns the entity or nil.
-function Vehicles.spawn(src, g, model, props, spawn)
+--- opts: { driveOff = true } warps the player in with the engine on (driving out of an interior)
+function Vehicles.spawn(src, g, model, props, spawn, opts)
     local ped = GetPlayerPed(src)
     local ok, netId, veh = pcall(qbx.spawnVehicle, {
         model = model,
         spawnSource = spawn,
         props = props,
-        warp = Config.Spawn.warpIn and ped or nil,
+        warp = ((opts and opts.driveOff) or Config.Spawn.warpIn) and ped or nil,
     })
     if not ok or not veh or not DoesEntityExist(veh) then
         print(('^1[%s]^7 Could not spawn %s at %s: %s'):format(BG.RES, tostring(model), g.id, tostring(netId)))
         return nil
     end
-    if Config.Spawn.locked then SetVehicleDoorsLocked(veh, 2) end
-    TriggerClientEvent('blaze_garages:client:spawned', src, netId, { engineOn = Config.Spawn.engineOn })
+    if Config.Spawn.locked and not (opts and opts.driveOff) then SetVehicleDoorsLocked(veh, 2) end
+    TriggerClientEvent('blaze_garages:client:spawned', src, netId, { engineOn = (opts and opts.driveOff) or Config.Spawn.engineOn })
     return veh, netId
 end
 
@@ -225,13 +226,13 @@ function Vehicles.mayTake(src, g, row)
 end
 
 --- Spawn an owned row (after its state was set to OUT). Returns the entity or nil.
-function Vehicles.spawnRow(src, g, row, spawn)
+function Vehicles.spawnRow(src, g, row, spawn, opts)
     local props = DB.props(row.id)
     props.plate = BG.trimPlate(row.fakeplate or row.plate)
     props.fuelLevel = tonumber(row.fuel) or props.fuelLevel
     props.engineHealth = tonumber(row.engine) or props.engineHealth
     props.bodyHealth = tonumber(row.body) or props.bodyHealth
-    local veh = Vehicles.spawn(src, g, row.vehicle, props, spawn)
+    local veh = Vehicles.spawn(src, g, row.vehicle, props, spawn, opts)
     if not veh then return nil end
     Entity(veh).state:set('vehicleid', row.id, true)
     Keys.setFuel(veh, row.fuel, src)
@@ -243,7 +244,7 @@ end
 
 --- Take a stored vehicle out of garage g (menu, or driving it out of an interior). The caller checked access.
 --- beforeSpawn(): optional, runs once every check passed, right before the spawn (interior: leave the instance).
-function Vehicles.takeOutRow(src, g, id, beforeSpawn)
+function Vehicles.takeOutRow(src, g, id, beforeSpawn, opts)
     id = tonumber(id)
     if not id or not Vehicles.lock(id) then return false end
 
@@ -259,7 +260,7 @@ function Vehicles.takeOutRow(src, g, id, beforeSpawn)
         local claimed = MySQL.update.await('UPDATE player_vehicles SET state = 0 WHERE id = ? AND state = 1', { id })
         if claimed ~= 1 then notify(src, 'not_here') return false end
 
-        local veh = Vehicles.spawnRow(src, g, row, spawn)
+        local veh = Vehicles.spawnRow(src, g, row, spawn, opts)
         if not veh then
             MySQL.update.await('UPDATE player_vehicles SET state = 1 WHERE id = ?', { id })
             notify(src, 'spawn_failed')

@@ -84,7 +84,7 @@ lib.callback.register('blaze_garages:driveOut', function(src, id)
         left = true
         SetEntityCoords(GetPlayerPed(src), spawn.x, spawn.y, spawn.z + 1.0, false, false, false, false)
         Wait(300)
-    end)
+    end, { driveOff = true })
     return res == true, not left
 end)
 

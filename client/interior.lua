@@ -52,7 +52,7 @@ local function upgrades(p)
     return out
 end
 
---- The info card: title, plate, then one row per stat with a coloured icon. drive = show the '[E] Drive out' row
+--- The info card: title, plate, then one row per stat with a coloured icon. drive: true = '[E] Drive out' row, 'keys' = getting the keys
 local function card(e, drive)
     local plate = e.plate .. (e.plate ~= e.realPlate and (' · ' .. T('fake_plate_tag')) or '')
     local eng, engC = BG.conditionText(e.engine)
@@ -68,7 +68,9 @@ local function card(e, drive)
     end
     local up = upgrades(e.props or {})
     if #up > 0 then rows[#rows + 1] = { icon = 'wrench', iconColor = UI.Color.purple, label = table.concat(up, ' · ') } end
-    if drive then
+    if drive == 'keys' then
+        rows[#rows + 1] = { icon = 'key', iconColor = UI.Color.gold, label = T('interior_getting_keys') }
+    elseif drive then
         rows[#rows + 1] = { icon = 'road', iconColor = UI.Color.green, label = T('interior_drive_out'), keybind = Config.Interact.keybind }
     end
     return { title = BG.carName(e), description = plate, icon = 'car', iconColor = BG.carColor(e), rows = rows }
@@ -108,6 +110,8 @@ local function placeCars()
             SetVehicleDoorsLocked(veh, 1)
             SetVehicleEngineOn(veh, false, true, true)
             SetVehicleUndriveable(veh, true)
+            SetVehicleNeedsToBeHotwired(veh, false)  -- get straight in: no hotwire, no smashed window
+            SetVehicleHasBeenOwnedByPlayer(veh, true)
             SetVehRadioStation(veh, 'OFF')
             active.shown[veh] = e
         end
@@ -151,7 +155,7 @@ function Interior.enter(id)
     if not data then Menu.busy = false return end
     fadeOut()
     UI.textUI(false)
-    active = { g = g, cars = data.cars or {}, page = 1, shown = {} }
+    active = { g = g, cars = data.cars or {}, page = 1, shown = {}, failed = {} }
     FreezeEntityPosition(cache.ped, true)
     teleport(g.interior.entry)
     loadAt(g.interior.entry)
@@ -180,7 +184,7 @@ end
 
 --- Drive the car you sit in out of the garage
 local function driveOut(e)
-    if Menu.busy then return end
+    if Menu.busy then return false end
     Menu.busy = true
     fadeOut()
     show(nil, nil)
@@ -193,13 +197,14 @@ local function driveOut(e)
         placeCars()
         Menu.busy = false
         fadeIn()
-        return
+        return false
     end
     active = nil
     if ok then BG.waitFor(function() if cache.vehicle then return true end end, 6000) end
     Menu.busy = false
     fadeIn()
     GarageZones.refresh()
+    return true
 end
 
 --- The exit: leave, or show the next cars when there are more than bays
@@ -240,13 +245,26 @@ function loop()
         local e = veh and active.shown[veh]
         if e and cache.seat == -1 then
             active.mode = 'drive'
-            show('drive' .. e.id, card(e, true))
+            if Config.Interior.autoDriveOut and not active.failed[e.id] then
+                -- sat in the driver seat: keys in a moment, then you drive off outside
+                if active.keysFor ~= e.id then active.keysFor, active.keysAt = e.id, GetGameTimer() + (Config.Interior.keysTime or 1200) end
+                show('keys' .. e.id, card(e, 'keys'))
+                if GetGameTimer() >= active.keysAt and not Menu.busy then
+                    active.keysFor = nil
+                    if not driveOut(e) and active then active.failed[e.id] = true end
+                end
+            else
+                show('drive' .. e.id, card(e, true))
+            end
         elseif #(pos - vec3(entry.x, entry.y, entry.z)) < 1.6 and not veh then
+            active.keysFor = nil
             active.mode = 'exit'
             local text = pages() > 1 and T('interior_exit_more') or T('interior_exit')
             show('exit', ('[%s] %s'):format(Config.Interact.keybind, text), 'door-open')
         else
             active.mode = nil
+            active.keysFor = nil
+            if not veh then active.failed = {} end -- out of the car: it may try again
             local best, bestD
             if Config.Interior.infoCard and not veh then
                 for v, entry2 in pairs(active.shown) do
