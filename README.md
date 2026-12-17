@@ -42,7 +42,7 @@ The server does every write; clients only ask, and every request is checked (own
 
 ## Performance
 
-Idle cost is 0.00 ms. There are no loops running every frame: ox_lib zones call enter / exit, the prompt only changes when you get in or out of a vehicle, and menus ask the server once when they open. The server keeps the garages in memory and sends players only the garage that changed. The only per-frame code runs while an admin draws a zone or while you watch the spawn preview.
+Idle cost is 0.00 ms. ox_lib zones call enter / exit, the prompt only changes when you get in or out of a vehicle, and menus ask the server once when they open. The server keeps the garages in memory and sends players only the garage that changed. The few timed checks sleep most of the time: placed barriers load in and out every 2 s, barrier arms and gates are checked every 1 s on foot and every 0.15 s while you drive, and the interior-garage check runs 4 times a second only while you are inside one. Per-frame code runs only while an admin uses the creator, while you watch the spawn preview, or while you sit in an interior car (the green exit marker).
 
 ## Requirements
 

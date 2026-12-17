@@ -171,8 +171,12 @@ CreateThread(function()
             Wait(150)
         else
             -- out of the car: close what we opened (once), then sleep
+            local me
             for hash, d in pairs(known) do
-                if not d.skip and d.open and #(d.coords - GetEntityCoords(cache.ped)) > B.openDistance then setOpen(hash, d, false) end
+                if not d.skip and d.open then
+                    me = me or GetEntityCoords(cache.ped)
+                    if #(d.coords - me) > B.openDistance then setOpen(hash, d, false) end
+                end
             end
             Wait(1000)
         end
