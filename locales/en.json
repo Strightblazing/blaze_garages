@@ -315,13 +315,17 @@
     "admin_given": "Gave %s (%s), stored at %s",
     "admin_cleaned": "%s rows cleaned",
     "transfer_nearest": "Transfer to the nearest garage",
-    "interior_getting_keys": "Getting the keys...",
     "go_inside": "Go inside",
     "go_inside_desc": "Walk among your vehicles in the garage",
     "see_inside": "See it inside",
     "see_inside_desc": "Go in and stand next to it",
-    "interior_get_in": "Get in and drive off",
+    "interior_get_in": "Unlocked: get in (F) and drive to the exit",
     "c_zones_show": "Show all zones",
     "c_zones_hide": "Hide all zones",
-    "c_zones_desc": "Outline every garage near you (colour = type, grey = closed). Stays on while you walk around"
+    "c_zones_desc": "Outline every garage near you (colour = type, grey = closed). Stays on while you walk around",
+    "interior_to_exit": "Drive to the green marker to leave",
+    "interior_drive_now": "Drive out now",
+    "c_exit_set": "Set the vehicle exit here",
+    "c_exit_desc": "Optional: where you drive to leave (the green marker). Without one it is the entry point",
+    "c_exit_clear": "Remove the vehicle exit"
 }

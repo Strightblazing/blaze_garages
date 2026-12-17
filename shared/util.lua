@@ -161,7 +161,7 @@ function BG.serialize(g)
     if type(g.interior) == 'table' and g.interior.preset then
         local bays = {}
         for i, b in ipairs(g.interior.bays or {}) do bays[i] = BG.plain(b) end
-        interior = { preset = g.interior.preset, door = BG.plain(g.interior.door), entry = BG.plain(g.interior.entry), bays = bays }
+        interior = { preset = g.interior.preset, door = BG.plain(g.interior.door), entry = BG.plain(g.interior.entry), exit = BG.plain(g.interior.exit), bays = bays }
     end
     return {
         id = g.id, label = g.label, type = g.type, vehicleType = g.vehicleType, interior = interior,
@@ -184,7 +184,7 @@ function BG.deserialize(t)
     end
     for i, s in ipairs(g.spawns) do g.spawns[i] = BG.v4(s) end
     if g.interior then
-        g.interior.door, g.interior.entry = BG.v4(g.interior.door), BG.v4(g.interior.entry)
+        g.interior.door, g.interior.entry, g.interior.exit = BG.v4(g.interior.door), BG.v4(g.interior.entry), BG.v4(g.interior.exit)
         for i, b in ipairs(g.interior.bays) do g.interior.bays[i] = BG.v4(b) end
     end
     g.vehicleType = g.vehicleType or 'car'

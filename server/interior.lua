@@ -91,6 +91,17 @@ lib.callback.register('blaze_garages:driveOut', function(src, id)
     return res == true, not left
 end)
 
+--- Keys for a car you walk up to inside (so key scripts let you in and start it). Only cars this garage shows you.
+lib.callback.register('blaze_garages:interiorKeys', function(src, id)
+    local s = inside[src]
+    local g = s and Garages.get(s.garage)
+    local row = g and DB.vehicle(tonumber(id) or 0)
+    if not row or row.state ~= BG.State.GARAGED or not Vehicles.mayTake(src, g, row) then return false end
+    if row.garage ~= g.id and Vehicles.homeOf(row) ~= g.id then return false end
+    Keys.give(src, BG.trimPlate(row.fakeplate or row.plate), nil)
+    return true
+end)
+
 AddEventHandler('playerDropped', function() inside[source] = nil end)
 
 AddEventHandler('onResourceStop', function(res)

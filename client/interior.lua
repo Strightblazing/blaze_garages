@@ -52,7 +52,7 @@ local function upgrades(p)
     return out
 end
 
---- The info card: title, plate, then one row per stat with a coloured icon. drive: true = '[E] Drive out' row, 'keys' = getting the keys
+--- The info card: title, plate, then one row per stat with a coloured icon. drive: 'near' = walking up to it, true = sitting in it
 local function card(e, drive)
     local plate = e.plate .. (e.plate ~= e.realPlate and (' · ' .. T('fake_plate_tag')) or '')
     local eng, engC = BG.conditionText(e.engine)
@@ -69,11 +69,11 @@ local function card(e, drive)
     local up = upgrades(e.props or {})
     if #up > 0 then rows[#rows + 1] = { icon = 'wrench', iconColor = UI.Color.purple, label = table.concat(up, ' · ') } end
     if drive == 'near' then
-        rows[#rows + 1] = { icon = 'road', iconColor = UI.Color.green, label = T('interior_get_in'), keybind = Config.Interact.keybind }
-    elseif drive == 'keys' then
-        rows[#rows + 1] = { icon = 'key', iconColor = UI.Color.gold, label = T('interior_getting_keys') }
+        rows[#rows + 1] = { icon = 'key', iconColor = UI.Color.gold, label = T('interior_get_in') }
+        rows[#rows + 1] = { icon = 'road', iconColor = UI.Color.green, label = T('interior_drive_now'), keybind = Config.Interact.keybind }
     elseif drive then
-        rows[#rows + 1] = { icon = 'road', iconColor = UI.Color.green, label = T('interior_drive_out'), keybind = Config.Interact.keybind }
+        rows[#rows + 1] = { icon = 'location-arrow', iconColor = UI.Color.green, label = T('interior_to_exit') }
+        rows[#rows + 1] = { icon = 'road', iconColor = UI.Color.green, label = T('interior_drive_now'), keybind = Config.Interact.keybind }
     end
     return { title = BG.carName(e), description = plate, icon = 'car', iconColor = BG.carColor(e), rows = rows }
 end
@@ -111,7 +111,7 @@ local function placeCars()
             lib.setVehicleProperties(veh, e.props or {})
             SetVehicleDoorsLocked(veh, 1)
             SetVehicleEngineOn(veh, false, true, true)
-            SetVehicleUndriveable(veh, true)
+            SetVehicleUndriveable(veh, true) -- until you get in
             SetVehicleNeedsToBeHotwired(veh, false)  -- get straight in: no hotwire, no smashed window
             SetVehicleHasBeenOwnedByPlayer(veh, true)
             SetVehRadioStation(veh, 'OFF')
@@ -254,6 +254,42 @@ function Interior.press()
     end
 end
 
+--- Where a car drives out: the garage's vehicle exit, else the entry point
+local function exitPoint()
+    local i = active.g.interior
+    return i.exit or i.entry
+end
+
+--- Make a bay car yours to drive: unlocked, no hotwire, engine on (key scripts lock 'parked' cars)
+local function release(veh)
+    SetVehicleDoorsLocked(veh, 1)
+    SetVehicleDoorsLockedForAllPlayers(veh, false)
+    SetVehicleNeedsToBeHotwired(veh, false)
+    SetVehicleUndriveable(veh, false)
+end
+
+--- Green marker at the exit while you sit in a bay car (drawn every frame only then)
+local function drawExit()
+    if active.drawing then return end
+    active.drawing = true
+    CreateThread(function()
+        while active and active.seated and cache.vehicle == active.seated do
+            local x = exitPoint()
+            DrawMarker(1, x.x, x.y, x.z - 1.0, 0, 0, 0, 0, 0, 0, Config.Interior.exitRadius * 2, Config.Interior.exitRadius * 2, 1.0,
+                46, 204, 113, 120, false, false, 2, false, nil, nil, false)
+            DrawMarker(21, x.x, x.y, x.z + 0.6, 0, 0, 0, 0, 180.0, 0, 1.0, 1.0, 1.0, 46, 204, 113, 200, true, true, 2, false, nil, nil, false)
+            Wait(0)
+        end
+        if active then active.drawing = false end
+    end)
+end
+
+--- Drive out once; if it fails (no free spawn outside...) don't retry until you get out and back in
+local function tryOut(e)
+    if active.failed[e.id] or Menu.busy then return end
+    if not driveOut(e) and active then active.failed[e.id] = true end
+end
+
 function loop()
     local range = Config.Interior.infoRange
     while active do
@@ -262,35 +298,45 @@ function loop()
         local entry = active.g.interior.entry
         local veh = cache.vehicle
         local e = veh and active.shown[veh]
+        local fast = false
         if e and cache.seat == -1 then
-            active.mode = 'drive'
-            if Config.Interior.autoDriveOut and not active.failed[e.id] then
-                -- sat in the driver seat: keys in a moment, then you drive off outside
-                if active.keysFor ~= e.id then active.keysFor, active.keysAt = e.id, GetGameTimer() + (Config.Interior.keysTime or 1200) end
-                show('keys' .. e.id, card(e, 'keys'))
-                if GetGameTimer() >= active.keysAt and not Menu.busy then
-                    active.keysFor = nil
-                    if not driveOut(e) and active then active.failed[e.id] = true end
-                end
+            active.mode, active.trying = 'drive', nil
+            if not Config.Interior.driveToExit then
+                tryOut(e)
             else
+                if active.seated ~= veh then
+                    -- just got in: keys, engine on, show the way out
+                    active.seated = veh
+                    release(veh)
+                    SetVehicleEngineOn(veh, true, true, false)
+                    drawExit()
+                end
                 show('drive' .. e.id, card(e, true))
+                local x = exitPoint()
+                if #(GetEntityCoords(veh) - vec3(x.x, x.y, x.z)) < Config.Interior.exitRadius then tryOut(e) end
+                fast = true
             end
         elseif #(pos - vec3(entry.x, entry.y, entry.z)) < 1.6 and not veh then
-            active.keysFor = nil
-            active.mode = 'exit'
+            active.mode, active.seated, active.trying = 'exit', nil, nil
             local text = pages() > 1 and T('interior_exit_more') or T('interior_exit')
             show('exit', ('[%s] %s'):format(Config.Interact.keybind, text), 'door-open')
         else
-            active.mode = nil
-            active.keysFor = nil
+            active.mode, active.near, active.seated = nil, nil, nil
             if not veh then active.failed = {} end -- out of the car: it may try again
-            active.near = nil
-            -- F on a bay car: key scripts lock 'parked' cars, so don't fight the door: drive it out right away
             local trying = not veh and GetVehiclePedIsTryingToEnter(ped) or 0
             local tryE = trying ~= 0 and active.shown[trying]
-            if tryE and not Menu.busy then
-                driveOut(tryE)
+            if tryE then
+                -- walking up to get in: keys for it once, keep the doors open
+                if not active.trying or active.trying.veh ~= trying then
+                    active.trying = { veh = trying, at = GetGameTimer() }
+                    lib.callback('blaze_garages:interiorKeys', false, function() end, tryE.id)
+                end
+                release(trying)
+                fast = true
+                -- a key script still won't let you in: drive it out anyway
+                if GetGameTimer() - active.trying.at > 3000 then tryOut(tryE) end
             else
+                active.trying = nil
                 local best, bestD
                 if not veh then
                     for v, entry2 in pairs(active.shown) do
@@ -303,20 +349,20 @@ function loop()
                 if best then
                     active.mode, active.near = 'near', best
                     if Config.Interior.infoCard then show('card' .. best.id, card(best, 'near'))
-                    else show('near' .. best.id, ('[%s] %s'):format(Config.Interact.keybind, T('interior_get_in')), 'road') end
+                    else show('near' .. best.id, ('[%s] %s'):format(Config.Interact.keybind, T('interior_drive_now')), 'road') end
                 else
                     show(nil, nil)
                 end
             end
         end
         -- the player fell out of the world / got moved away: take them out
-        if #(pos - vec3(entry.x, entry.y, entry.z)) > 250.0 and active and not Menu.busy then
+        if active and not Menu.busy and #(pos - vec3(entry.x, entry.y, entry.z)) > 250.0 then
             lib.callback.await('blaze_garages:exitInterior', false)
             clearCars()
             active = nil
             show(nil, nil)
         end
-        Wait(250)
+        Wait(fast and 50 or 250)
     end
     CARD_KEY = nil
 end

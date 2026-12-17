@@ -97,6 +97,9 @@ local function drawInterior(i)
     if i.door then
         DrawMarker(1, i.door.x, i.door.y, i.door.z - 1.0, 0, 0, 0, 0, 0, 0, 1.2, 1.2, 0.6, 255, 200, 0, 150, false, false, 2, false, nil, nil, false)
     end
+    if i.exit then
+        DrawMarker(1, i.exit.x, i.exit.y, i.exit.z - 1.0, 0, 0, 0, 0, 0, 0, (Config.Interior.exitRadius or 3.0) * 2, (Config.Interior.exitRadius or 3.0) * 2, 0.6, 59, 130, 246, 120, false, false, 2, false, nil, nil, false)
+    end
     if i.entry then
         DrawMarker(1, i.entry.x, i.entry.y, i.entry.z - 1.0, 0, 0, 0, 0, 0, 0, 1.2, 1.2, 0.6, 46, 204, 113, 150, false, false, 2, false, nil, nil, false)
     end
@@ -487,7 +490,7 @@ local function presetMenu(draft, oldId)
                 local old = draft.interior or {}
                 local bays = {}
                 for n, b in ipairs(p.bays) do bays[n] = b end
-                draft.interior = { preset = key, door = old.door, entry = p.entry or old.entry, bays = bays }
+                draft.interior = { preset = key, door = old.door, entry = p.entry or old.entry, exit = p.exit or old.exit, bays = bays }
                 Creator.interiorMenu(draft, oldId)
             end,
         }
@@ -514,6 +517,14 @@ function Creator.interiorMenu(draft, oldId)
                 i.entry = here(0.0)
                 Creator.interiorMenu(draft, oldId)
             end }
+        opts[#opts + 1] = { title = T('c_exit_set'), description = i.exit and T('c_set') or T('c_exit_desc'), icon = 'location-arrow',
+            iconColor = i.exit and '#2ecc71' or '#94a3b8', onSelect = function()
+                i.exit = here(0.0)
+                Creator.interiorMenu(draft, oldId)
+            end }
+        if i.exit then
+            opts[#opts + 1] = { title = T('c_exit_clear'), icon = 'xmark', onSelect = function() i.exit = nil Creator.interiorMenu(draft, oldId) end }
+        end
         opts[#opts + 1] = { title = T('c_bays'), description = T('c_interior_bays', #i.bays), icon = 'square-parking', arrow = true,
             iconColor = #i.bays > 0 and '#2ecc71' or '#e67e22', onSelect = function() baysMenu(draft, oldId) end }
         if i.entry then
