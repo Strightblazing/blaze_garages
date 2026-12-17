@@ -28,13 +28,36 @@ end
 local function transfer(e)
     local targets, fee = lib.callback.await('blaze_garages:transferTargets', false, e.id)
     if not targets or #targets == 0 then BG.notify('no_targets', 'error') return end
-    local opts = {}
+    local function move(t)
+        if UI.confirm({ header = T('transfer'), icon = 'truck-arrow-right', content = T('transfer_confirm', BG.carName(e), t.label, BG.money(fee)) }) then
+            lib.callback.await('blaze_garages:transfer', false, e.id, t.id)
+        end
+    end
+
+    -- nearest first, with the distance
+    local me = GetEntityCoords(cache.ped)
     for _, t in ipairs(targets) do
-        opts[#opts + 1] = { title = t.label, description = T('fee', BG.money(fee)), icon = 'warehouse', onSelect = function()
-            if UI.confirm({ header = T('transfer'), content = T('transfer_confirm', BG.carName(e), t.label, BG.money(fee)) }) then
-                lib.callback.await('blaze_garages:transfer', false, e.id, t.id)
-            end
-        end }
+        local g = GarageZones.get(t.id)
+        t.dist = g and g.zone and #(me - BG.zoneCenter(g.zone)) or math.huge
+    end
+    table.sort(targets, function(a, b) return a.dist < b.dist end)
+
+    -- pinned on top: the garage you stand in, else the nearest one
+    local opts = {}
+    local hereId = GarageZones.current()
+    local pinned
+    for _, t in ipairs(targets) do if t.id == hereId then pinned = t break end end
+    if pinned then
+        opts[#opts + 1] = { title = T('transfer_here'), description = ('%s · %s'):format(pinned.label, T('fee', BG.money(fee))),
+            icon = 'location-dot', iconColor = UI.Color.green, onSelect = function() move(pinned) end }
+    elseif targets[1] and targets[1].dist < math.huge then
+        local t = targets[1]
+        opts[#opts + 1] = { title = T('transfer_nearest'), description = ('%s · %s · %s'):format(t.label, BG.distance(t.dist), T('fee', BG.money(fee))),
+            icon = 'location-dot', iconColor = UI.Color.green, onSelect = function() move(t) end }
+    end
+    for _, t in ipairs(targets) do
+        opts[#opts + 1] = { title = t.label, description = t.dist < math.huge and ('%s · %s'):format(BG.distance(t.dist), T('fee', BG.money(fee))) or T('fee', BG.money(fee)),
+            icon = 'warehouse', onSelect = function() move(t) end }
     end
     UI.context({ id = 'blaze_garages_transfer', title = T('transfer'), menu = 'blaze_garages_car', options = opts })
 end

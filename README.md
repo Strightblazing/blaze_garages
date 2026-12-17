@@ -19,7 +19,7 @@ Everything is an ox_lib menu (or Lation UI when `lation_ui` runs), and every gar
 - **Items**: **Fake Plate** (puts a fake plate on your car; the real one stays on file and comes back when you park), **Original Plate** (puts the real plate back now), **Car Contract** (sell your car to a player next to you for a price; both sign; money and keys move).
 
 - **Colour everywhere**: icons are coloured by what they do (green take out / park, gold money, red delete / impound, orange transfer, police blue fleet), fuel / engine / body bars go green, orange or red, and each car's icon shows its worst part. With Lation UI the inside-garage info card is a full card with a coloured row per stat; with ox_lib the same text shows.
-- **Transfer here**: your cars stored at another garage show in every public garage menu; pay the transfer fee and it's brought to the garage you stand at.
+- **Transfer here**: your cars stored at another garage show in every public garage menu; pay the transfer fee and it's brought to the garage you stand at. In `/mycars` > Move to another garage, **Transfer here** is pinned on top when you stand in a garage (else **Transfer to the nearest garage**), and every garage shows how far away it is, nearest first.
 - **Admin menu** (`/garageadmin`, admins):
   - **Find a vehicle** by plate, owner name, citizen id or model, then: teleport to it, bring it, spawn it next to you, store it in any garage, send it to the depot, clear a police hold, repair and refuel it, get its keys, change owner, change plate, see its history, or **delete it from the database** (type the plate to confirm; logged)
   - **Players online**: everything one player owns

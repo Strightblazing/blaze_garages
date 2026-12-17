@@ -68,6 +68,12 @@ function BG.ago(t)
     return T('ago_d', math.floor(d / 86400))
 end
 
+--- metres -> '350 m' / '2.4 km'
+function BG.distance(m)
+    if m < 1000 then return ('%d m'):format(math.floor(m / 10 + 0.5) * 10) end
+    return ('%.1f km'):format(m / 1000)
+end
+
 function BG.duration(seconds)
     seconds = math.max(0, math.floor(seconds or 0))
     local h, m = math.floor(seconds / 3600), math.floor(seconds % 3600 / 60)
