@@ -122,6 +122,8 @@ Config.Fleet = {
     deleteOnLeave = true, -- remove a player's empty fleet vehicles when they leave the server
     deleteOffDuty = true, -- ... and when they go off duty
     platePrefix = true,   -- fleet plates start with the entry's prefix (e.g. LSPD) + random numbers
+    -- Blaze Mechanic (when it runs): its Customize menu opens this long after you get in a fleet vehicle you took out
+    mechanic = { enabled = true, delay = 2500 },
 }
 
 ---------------------------------------------------------------------------------------------------

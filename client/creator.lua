@@ -500,14 +500,40 @@ local function spawnsMenu(draft, oldId)
         onExit = function() edit(draft, oldId) end })
 end
 
+--- The job's ranks by name, for the fleet rank pickers (nil if the job isn't known)
+local function rankOptions(job, withNone)
+    local grades = job and lib.callback.await('blaze_garages:jobGrades', false, job)
+    if not grades or #grades == 0 then return nil end
+    local opts = {}
+    if withNone then opts[1] = { value = 'none', label = T('c_rank_none') } end
+    for _, gr in ipairs(grades) do opts[#opts + 1] = { value = tostring(gr.value), label = ('%d · %s'):format(gr.value, gr.name) } end
+    return opts, grades
+end
+
+local function rankText(grades, f)
+    local function name(l)
+        for _, gr in ipairs(grades or {}) do if gr.value == l then return gr.name end end
+        return tostring(l)
+    end
+    local lo = name(f.minGrade or 0)
+    if not f.maxGrade then return T('rank_and_up', lo) end
+    if f.maxGrade == (f.minGrade or 0) then return lo end
+    return ('%s - %s'):format(lo, name(f.maxGrade))
+end
+
 local function fleetInput(draft, oldId, index)
     local f = index and draft.fleet[index] or {}
+    local lowOpts = rankOptions(draft.job, false)
+    local highOpts = rankOptions(draft.job, true)
     local extras = {}
     for _, id in ipairs(f.extras or {}) do extras[#extras + 1] = tostring(id) end
     local r = UI.input(index and T('c_fleet_edit') or T('c_fleet_add'), {
         { type = 'input', label = T('c_model'), default = f.model, required = true },
         { type = 'input', label = T('c_fleet_label'), default = f.label },
-        { type = 'number', label = T('c_grade'), default = f.minGrade or 0, min = 0 },
+        lowOpts and { type = 'select', label = T('c_rank_low'), options = lowOpts, default = tostring(f.minGrade or 0), required = true }
+            or { type = 'number', label = T('c_rank_low'), default = f.minGrade or 0, min = 0 },
+        highOpts and { type = 'select', label = T('c_rank_high'), description = T('c_rank_high_desc'), options = highOpts, default = f.maxGrade and tostring(f.maxGrade) or 'none' }
+            or { type = 'number', label = T('c_rank_high'), description = T('c_rank_high_desc'), default = f.maxGrade, min = 0 },
         { type = 'input', label = T('c_plate'), description = T('c_plate_desc'), default = f.plate, max = 4 },
         { type = 'number', label = T('c_livery'), default = f.livery, min = 0 },
         { type = 'input', label = T('c_extras'), description = T('c_extras_desc'), default = table.concat(extras, ',') },
@@ -521,11 +547,14 @@ local function fleetInput(draft, oldId, index)
             BG.notify('model_missing', 'error')
         else
             local ex = {}
-            for id in tostring(r[6] or ''):gmatch('%d+') do ex[#ex + 1] = tonumber(id) end
+            for id in tostring(r[7] or ''):gmatch('%d+') do ex[#ex + 1] = tonumber(id) end
+            local lo = tonumber(r[3]) or 0
+            local hi = tonumber(r[4]) -- 'none' -> nil
+            if hi and hi < lo then lo, hi = hi, lo end
             local entry = {
-                model = model, label = (r[2] and r[2] ~= '') and r[2] or BG.vehicleLabel(model), minGrade = tonumber(r[3]) or 0,
-                plate = (r[4] and r[4] ~= '') and r[4]:upper() or nil, livery = tonumber(r[5]), extras = #ex > 0 and ex or nil,
-                color1 = tonumber(r[7]), color2 = tonumber(r[8]), fuel = tonumber(r[9]) or 100,
+                model = model, label = (r[2] and r[2] ~= '') and r[2] or BG.vehicleLabel(model), minGrade = lo, maxGrade = hi,
+                plate = (r[5] and r[5] ~= '') and r[5]:upper() or nil, livery = tonumber(r[6]), extras = #ex > 0 and ex or nil,
+                color1 = tonumber(r[8]), color2 = tonumber(r[9]), fuel = tonumber(r[10]) or 100,
             }
             if index then draft.fleet[index] = entry else draft.fleet[#draft.fleet + 1] = entry end
         end
@@ -534,10 +563,11 @@ local function fleetInput(draft, oldId, index)
 end
 
 function Creator.fleetMenu(draft, oldId)
+    local _, grades = rankOptions(draft.job, false)
     local opts = { { title = T('c_fleet_add'), icon = 'plus', onSelect = function() fleetInput(draft, oldId) end } }
     for i, f in ipairs(draft.fleet) do
         opts[#opts + 1] = {
-            title = f.label or f.model, description = ('%s · %s %d%s'):format(f.model, T('c_grade'), f.minGrade or 0, f.plate and (' · ' .. f.plate) or ''),
+            title = f.label or f.model, description = ('%s · %s%s'):format(f.model, rankText(grades, f), f.plate and (' · ' .. f.plate) or ''),
             icon = 'car-side', arrow = true, onSelect = function()
                 UI.context({ id = 'blaze_garages_c_fleet1', title = f.label or f.model, menu = 'blaze_garages_c_fleet', options = {
                     { title = T('c_fleet_edit'), icon = 'pen', onSelect = function() fleetInput(draft, oldId, i) end },

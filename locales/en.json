@@ -333,5 +333,11 @@
     "c_barrier_add": "Place a barrier arm",
     "c_gate_add": "Place a gate",
     "c_barrier_add_desc": "A see-through copy goes in front of you: move it into place",
-    "barrier_help": "[Enter] Place · Walk / turn to move · Arrows: closer, further, left, right · Q/E: turn · PgUp/PgDn: height · Shift: faster · Backspace: cancel"
+    "barrier_help": "[Enter] Place · Walk / turn to move · Arrows: closer, further, left, right · Q/E: turn · PgUp/PgDn: height · Shift: faster · Backspace: cancel",
+    "c_rank_low": "Lowest rank",
+    "c_rank_high": "Highest rank",
+    "c_rank_high_desc": "Leave on No limit for this rank and up. Same as the lowest = only that rank",
+    "c_rank_none": "No limit",
+    "rank_and_up": "%s and up",
+    "rank_only": "Only for: %s"
 }

@@ -8,6 +8,40 @@ function Fleet.isFleet(veh) return Entity(veh).state.blazeFleet ~= nil end
 
 local function grade(pd) return pd.job.grade and pd.job.grade.level or 0 end
 
+--- Is this grade inside the vehicle's rank range? (minGrade .. maxGrade; no maxGrade = and up)
+local function inRange(f, lvl)
+    return lvl >= (f.minGrade or 0) and (not f.maxGrade or lvl <= f.maxGrade)
+end
+
+--- A grade's name from qbx_core ('Sergeant'), or its number
+local function gradeName(job, lvl)
+    local j = exports.qbx_core:GetJob(job)
+    local gr = j and j.grades and (j.grades[lvl] or j.grades[tostring(lvl)])
+    return gr and gr.name or tostring(lvl)
+end
+
+--- 'Sergeant', 'Officer - Sergeant' or 'Officer and up'
+function Fleet.rankText(job, f)
+    local lo = gradeName(job, f.minGrade or 0)
+    if not f.maxGrade then return T('rank_and_up', lo) end
+    if f.maxGrade == (f.minGrade or 0) then return lo end
+    return ('%s - %s'):format(lo, gradeName(job, f.maxGrade))
+end
+
+--- Ranks of a job for the creator: { { value = level, label = 'level · name' } } (admins)
+lib.callback.register('blaze_garages:jobGrades', function(src, job)
+    if not Access.isAdmin(src) then return nil end
+    local j = exports.qbx_core:GetJob(job)
+    if not j or not j.grades then return nil end
+    local out = {}
+    for lvl, gr in pairs(j.grades) do
+        local n = tonumber(lvl)
+        if n then out[#out + 1] = { value = n, name = gr.name or tostring(n) } end
+    end
+    table.sort(out, function(a, b) return a.value < b.value end)
+    return out
+end)
+
 function Fleet.listFor(src, g)
     if g.type ~= 'job' then return {} end
     local pd = Access.data(src)
@@ -15,8 +49,8 @@ function Fleet.listFor(src, g)
     for i, f in ipairs(g.fleet or {}) do
         if BG.modelGarageType(f.model) == g.vehicleType or not BG.vehicleInfo(f.model) then
             list[#list + 1] = {
-                index = i, model = f.model, label = f.label or BG.vehicleLabel(f.model), minGrade = f.minGrade or 0,
-                allowed = grade(pd) >= (f.minGrade or 0),
+                index = i, model = f.model, label = f.label or BG.vehicleLabel(f.model), minGrade = f.minGrade or 0, maxGrade = f.maxGrade,
+                allowed = inRange(f, grade(pd)), rank = Fleet.rankText(g.job, f),
             }
         end
     end
@@ -53,7 +87,7 @@ lib.callback.register('blaze_garages:fleetSpawn', function(src, garageId, index)
     local f = g.fleet and g.fleet[tonumber(index) or 0]
     local pd = Access.data(src)
     if not f then return false end
-    if grade(pd) < (f.minGrade or 0) then Vehicles.notify(src, 'grade_low') return false end
+    if not inRange(f, grade(pd)) then Vehicles.notify(src, 'rank_only', 'error', Fleet.rankText(g.job, f)) return false end
     local max = Config.Fleet.maxOutPerPlayer or 0
     if max > 0 and countFor(src) >= max then Vehicles.notify(src, 'fleet_limit', 'error', max) return false end
     local spawn = Vehicles.freeSpawn(g)

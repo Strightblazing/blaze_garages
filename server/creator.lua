@@ -40,6 +40,7 @@ local function validate(g)
     end
     for _, f in ipairs(g.fleet or {}) do
         if type(f.model) ~= 'string' or f.model == '' then return 'a fleet vehicle has no model' end
+        if f.maxGrade and f.maxGrade < (f.minGrade or 0) then return ('%s: the highest rank is below the lowest'):format(f.label or f.model) end
     end
     local existing = Garages.get(g.id)
     if existing and existing.runtime then return 'that id belongs to a property garage' end

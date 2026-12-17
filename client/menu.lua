@@ -77,8 +77,19 @@ end
 local function fleetSpawn(g, f)
     if not modelOk(f.model) then BG.notify('model_missing', 'error') return end
     Menu.busy = true
-    lib.callback.await('blaze_garages:fleetSpawn', false, g.id, f.index)
+    local ok = lib.callback.await('blaze_garages:fleetSpawn', false, g.id, f.index)
     Menu.busy = false
+    local m = Config.Fleet.mechanic
+    if ok and m and m.enabled and GetResourceState('blaze_mechanic') == 'started' then
+        -- Blaze Mechanic: a couple of seconds after you get in, its Customize menu opens for this vehicle
+        CreateThread(function()
+            local veh = BG.waitFor(function() if cache.vehicle and cache.seat == -1 then return cache.vehicle end end, 20000) -- time to walk to it
+            if not veh then return end
+            Wait(m.delay or 2500)
+            if cache.vehicle ~= veh or cache.seat ~= -1 or IsPauseMenuActive() then return end
+            pcall(function() exports.blaze_mechanic:Customize('fleet') end)
+        end)
+    end
 end
 
 --- Boss: hand one of your own stored cars to the job
@@ -121,7 +132,7 @@ function Menu.open(id)
         opts[#opts + 1] = { title = T('fleet'), icon = 'shield-halved', readOnly = true }
         for _, f in ipairs(data.fleet) do
             opts[#opts + 1] = {
-                title = f.label, description = f.allowed and f.model or T('grade_needed', f.minGrade), icon = 'car-side',
+                title = f.label, description = f.allowed and ('%s · %s'):format(f.model, f.rank) or T('rank_only', f.rank), icon = 'car-side',
                 disabled = not f.allowed, onSelect = function() fleetSpawn(g, f) end,
             }
         end
