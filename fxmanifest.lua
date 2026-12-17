@@ -47,6 +47,7 @@ client_scripts {
     'client/preview.lua',
     'client/park.lua',
     'client/interior.lua',
+    'client/barriers.lua',
     'client/mycars.lua',
     'client/impound.lua',
     'client/items.lua',

@@ -28,6 +28,8 @@ Everything is an ox_lib menu (or Lation UI when `lation_ui` runs), and every gar
   - **Cleanup** (shows the count first): lost cars to the depot, old impound records, vehicles whose owner was deleted, vehicles with models your game no longer has
   - **Logs**: the last 50 garage actions, coloured by kind
 
+- **Barrier arms and gates**: car park barrier arms lift and vehicle gates open as you drive up, and close behind you. The arms can't be snapped off any more. Uses GTA's own door system (no other resource), only while you're in a vehicle, and never touches a door another script already controls (locked police or prison gates stay locked). Models, distances and speed in `Config.Barriers`.
+
 ## Saving
 
 The server does every write; clients only ask, and every request is checked (owner, job, inside the zone, nobody else in the car, the right vehicle type).

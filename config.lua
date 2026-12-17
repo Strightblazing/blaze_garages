@@ -57,6 +57,28 @@ Config.Interior = {
     exitRadius = 3.0,   -- metres around the exit point that count as driving out
 }
 
+-- Barrier arms and automatic gates: lift / slide open as you drive up, close behind you, and the arms can't be
+-- snapped off. GTA's own door system only (no other resource). Runs only while you're in a vehicle.
+-- Gates on this list open for everyone who drives up, so keep police / prison / military gates off it.
+Config.Barriers = {
+    enabled = true,
+    openDistance = 12.0,  -- metres: opens when your vehicle is this close
+    closeAfter = 6.0,     -- closes once you're this much further away
+    scanRadius = 45.0,    -- looks for barriers / gates this far around your vehicle (once a second)
+    speed = 1.0,          -- how fast they move
+    barrierRatio = 1.0,   -- open position of the arms; set -1.0 if an arm swings down instead of up
+    unbreakable = true,   -- arms can't be snapped off when hit
+    barriers = {          -- arm barriers (car parks, garages, toll gates)
+        'prop_sec_barrier_ld_01a', 'prop_sec_barrier_ld_02a',
+        'prop_sec_barier_01a', 'prop_sec_barier_02a', 'prop_sec_barier_02b',
+        'prop_sec_barier_03a', 'prop_sec_barier_03b', 'prop_sec_barier_04a', 'prop_sec_barier_04b',
+    },
+    gates = {             -- sliding / swinging vehicle gates (commercial lots, car parks)
+        'prop_lrggate_01c_l', 'prop_lrggate_01c_r', 'prop_lrggate_02a',
+        'prop_facgate_01', 'prop_facgate_07b', 'prop_facgate_08',
+    },
+}
+
 -- Saving: the server saves every vehicle that is out (fuel, engine, body) this often, and on resource stop and
 -- server shutdown. Full mods are saved when the car is parked.
 Config.AutoSaveMinutes = 5
