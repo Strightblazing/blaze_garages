@@ -25,7 +25,6 @@ local function validate(g)
     if type(g.interior) == 'table' then
         if g.type == 'depot' then return 'a depot can\'t have an interior' end
         local i = g.interior
-        if not i.door then return 'interior: set the entrance door (outside)' end
         if not i.entry then return 'interior: set the entry point inside' end
         if type(i.bays) ~= 'table' or #i.bays == 0 then return 'interior: add at least one bay' end
     end

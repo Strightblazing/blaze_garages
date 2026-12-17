@@ -224,7 +224,7 @@
     "c_interior_bays": "%s bays",
     "c_interior_type": "made for %s",
     "c_door_set": "Set the entrance door here",
-    "c_door_desc": "Stand outside where players walk in",
+    "c_door_desc": "Optional: stand outside where players can also walk in (the garage menu always has Go inside)",
     "c_entry_set": "Set the entry point inside here",
     "c_entry_desc": "Stand inside: players appear here and leave from here",
     "c_set": "Set",
@@ -315,5 +315,9 @@
     "admin_given": "Gave %s (%s), stored at %s",
     "admin_cleaned": "%s rows cleaned",
     "transfer_nearest": "Transfer to the nearest garage",
-    "interior_getting_keys": "Getting the keys..."
+    "interior_getting_keys": "Getting the keys...",
+    "go_inside": "Go inside",
+    "go_inside_desc": "Walk among your vehicles in the garage",
+    "see_inside": "See it inside",
+    "see_inside_desc": "Go in and stand next to it"
 }

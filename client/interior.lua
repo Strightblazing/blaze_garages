@@ -147,18 +147,33 @@ end
 
 local loop -- forward
 
-function Interior.enter(id)
+--- Go in (door or garage menu). focusId: a vehicle to stand next to (its bay page is shown)
+function Interior.enter(id, focusId)
     local g = GarageZones.get(id)
-    if active or not g or not g.interior or Menu.busy then return end
+    if active or not g or not g.interior or Menu.busy or cache.vehicle then return end
     Menu.busy = true
     local data = lib.callback.await('blaze_garages:enterInterior', false, id)
     if not data then Menu.busy = false return end
     fadeOut()
     UI.textUI(false)
-    active = { g = g, cars = data.cars or {}, page = 1, shown = {}, failed = {} }
+    active = { g = g, cars = data.cars or {}, page = 1, shown = {}, failed = {}, back = data.back }
+    local spot = g.interior.entry
+    if focusId then
+        local bays = #g.interior.bays
+        for n, e in ipairs(active.cars) do
+            if e.id == focusId then
+                active.page = math.ceil(n / bays)
+                -- stand beside the car, facing it
+                local b = g.interior.bays[(n - 1) % bays + 1]
+                local r = math.rad(b.w)
+                spot = vec4(b.x + math.cos(r) * 2.6, b.y + math.sin(r) * 2.6, b.z, (b.w + 90.0) % 360)
+                break
+            end
+        end
+    end
     FreezeEntityPosition(cache.ped, true)
-    teleport(g.interior.entry)
-    loadAt(g.interior.entry)
+    teleport(spot)
+    loadAt(spot)
     FreezeEntityPosition(cache.ped, false)
     placeCars()
     Menu.busy = false
@@ -171,7 +186,7 @@ end
 --- Back out through the door (on foot)
 function Interior.leave()
     if not active then return end
-    local door = lib.callback.await('blaze_garages:exitInterior', false) or active.g.interior.door
+    local door = lib.callback.await('blaze_garages:exitInterior', false) or active.back or active.g.interior.door
     fadeOut()
     clearCars()
     active = nil
@@ -302,7 +317,8 @@ end)
 AddEventHandler('onResourceStop', function(res)
     if res ~= BG.RES or not active then return end
     for veh in pairs(active.shown) do if DoesEntityExist(veh) then DeleteEntity(veh) end end
-    if active.g.interior.door then teleport(active.g.interior.door) end
+    local back = active.back or active.g.interior.door
+    if back then teleport(back) end
 end)
 
 --- Logged in standing inside a garage interior (left the game inside): put them at that garage's door
@@ -312,8 +328,9 @@ function Interior.rescue()
     for _, g in pairs(GarageZones.all()) do
         local i = g.interior
         -- only underground interiors (the GTA Online garages sit below the map); office floors are real buildings
-        if i and i.entry and i.door and i.entry.z < -30.0 and #(pos - vec3(i.entry.x, i.entry.y, i.entry.z)) < 60.0 then
-            teleport(i.door)
+        local out = i and (i.door or (g.spawns and g.spawns[1]))
+        if i and i.entry and out and i.entry.z < -30.0 and #(pos - vec3(i.entry.x, i.entry.y, i.entry.z)) < 60.0 then
+            teleport(out)
             return
         end
     end

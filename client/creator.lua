@@ -411,7 +411,7 @@ function Creator.interiorMenu(draft, oldId)
     }
     if i then
         opts[#opts + 1] = { title = T('c_door_set'), description = i.door and T('c_set') or T('c_door_desc'), icon = 'door-open',
-            iconColor = i.door and '#2ecc71' or '#e67e22', onSelect = function()
+            iconColor = i.door and '#2ecc71' or '#94a3b8', onSelect = function()
                 if cache.vehicle then BG.notify('get_out_first', 'error') return Creator.interiorMenu(draft, oldId) end
                 i.door = here(0.0)
                 Creator.interiorMenu(draft, oldId)

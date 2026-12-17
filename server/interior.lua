@@ -3,7 +3,7 @@
 -- driving out goes through the normal take-out (claim, spawn, keys, saving) at the garage's spawn point outside.
 Interior = {}
 
-local inside = {}    -- src -> { garage = id, door = vec4 }
+local inside = {}    -- src -> { garage = id, door = vec4 (where they come back out on foot) }
 local buckets = {}   -- buckets we turned population off in
 
 local function bucketFor(src) return 50000 + src end
@@ -22,7 +22,7 @@ Interior.leave = leave
 
 local function usable(g)
     local i = g and g.interior
-    return i and i.door and i.entry and i.bays and #i.bays > 0
+    return i and i.entry and i.bays and #i.bays > 0
 end
 
 lib.callback.register('blaze_garages:enterInterior', function(src, garageId)
@@ -32,9 +32,12 @@ lib.callback.register('blaze_garages:enterInterior', function(src, garageId)
     if not ok then Vehicles.notify(src, why) return nil end
     local ped = GetPlayerPed(src)
     if GetVehiclePedIsIn(ped, false) ~= 0 then return nil end
-    if #(GetEntityCoords(ped) - vec3(g.interior.door.x, g.interior.door.y, g.interior.door.z)) > 4.0 then
-        Vehicles.notify(src, 'too_far') return nil
-    end
+    -- in through the door, or from the garage menu while standing in the zone (you come back out where you stood)
+    local here = GetEntityCoords(ped)
+    local door = g.interior.door
+    local atDoor = door and #(here - vec3(door.x, door.y, door.z)) <= 4.0
+    if not atDoor and not Access.playerInside(src, g) then Vehicles.notify(src, 'too_far') return nil end
+    local back = atDoor and door or vec4(here.x, here.y, here.z, GetEntityHeading(ped))
 
     local list = Vehicles.listFor(src, g).here
     local max = Config.Interior.maxCars or 40
@@ -60,9 +63,9 @@ lib.callback.register('blaze_garages:enterInterior', function(src, garageId)
         SetRoutingBucketEntityLockdownMode(b, 'inactive')
         buckets[b] = true
     end
-    inside[src] = { garage = g.id, door = g.interior.door }
+    inside[src] = { garage = g.id, door = back }
     SetPlayerRoutingBucket(src, b)
-    return { cars = list }
+    return { cars = list, back = back }
 end)
 
 lib.callback.register('blaze_garages:exitInterior', function(src)

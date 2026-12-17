@@ -5,6 +5,12 @@ local function modelOk(model)
     return IsModelInCdimage(joaat(model)) and IsModelAVehicle(joaat(model))
 end
 
+--- Does this garage have an interior you can walk into?
+local function hasInside(g)
+    local i = g.interior
+    return g.type ~= 'depot' and i and i.entry and #(i.bays or {}) > 0
+end
+
 local function takeOut(g, e)
     if not modelOk(e.model) then BG.notify('model_missing', 'error') return end
     Menu.busy = true
@@ -32,6 +38,11 @@ function Menu.details(g, e, parent)
         }
     else
         opts[#opts + 1] = { title = T('take_out'), icon = 'car', disabled = not e.known and not modelOk(e.model), onSelect = function() takeOut(g, e) end }
+        if hasInside(g) and not cache.vehicle then
+            opts[#opts + 1] = { title = T('see_inside'), description = T('see_inside_desc'), icon = 'door-open', onSelect = function()
+                Interior.enter(g.id, e.id)
+            end }
+        end
         if Config.Spawn.preview then
             opts[#opts + 1] = { title = T('preview'), icon = 'eye', onSelect = function()
                 if Preview.show(g, e) then takeOut(g, e) else Menu.details(g, e, parent) end
@@ -100,6 +111,10 @@ function Menu.open(id)
 
     local opts = {}
     local pd = BG.pd()
+
+    if hasInside(g) and not cache.vehicle then
+        opts[#opts + 1] = { title = T('go_inside'), description = T('go_inside_desc'), icon = 'door-open', onSelect = function() Interior.enter(g.id) end }
+    end
 
     -- fleet (job garages)
     if #(data.fleet or {}) > 0 then
