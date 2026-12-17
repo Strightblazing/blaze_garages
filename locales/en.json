@@ -319,5 +319,6 @@
     "go_inside": "Go inside",
     "go_inside_desc": "Walk among your vehicles in the garage",
     "see_inside": "See it inside",
-    "see_inside_desc": "Go in and stand next to it"
+    "see_inside_desc": "Go in and stand next to it",
+    "interior_get_in": "Get in and drive off"
 }

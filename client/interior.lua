@@ -68,7 +68,9 @@ local function card(e, drive)
     end
     local up = upgrades(e.props or {})
     if #up > 0 then rows[#rows + 1] = { icon = 'wrench', iconColor = UI.Color.purple, label = table.concat(up, ' · ') } end
-    if drive == 'keys' then
+    if drive == 'near' then
+        rows[#rows + 1] = { icon = 'road', iconColor = UI.Color.green, label = T('interior_get_in'), keybind = Config.Interact.keybind }
+    elseif drive == 'keys' then
         rows[#rows + 1] = { icon = 'key', iconColor = UI.Color.gold, label = T('interior_getting_keys') }
     elseif drive then
         rows[#rows + 1] = { icon = 'road', iconColor = UI.Color.green, label = T('interior_drive_out'), keybind = Config.Interact.keybind }
@@ -203,7 +205,7 @@ local function driveOut(e)
     Menu.busy = true
     fadeOut()
     show(nil, nil)
-    TaskLeaveVehicle(cache.ped, cache.vehicle, 16)
+    if cache.vehicle then TaskLeaveVehicle(cache.ped, cache.vehicle, 16) else ClearPedTasksImmediately(cache.ped) end
     Wait(50)
     clearCars()
     local ok, stillInside = lib.callback.await('blaze_garages:driveOut', false, e.id)
@@ -245,6 +247,8 @@ function Interior.press()
     if active.mode == 'drive' then
         local e = active.shown[cache.vehicle]
         if e then driveOut(e) end
+    elseif active.mode == 'near' and active.near then
+        driveOut(active.near)
     elseif active.mode == 'exit' then
         exitMenu()
     end
@@ -280,16 +284,30 @@ function loop()
             active.mode = nil
             active.keysFor = nil
             if not veh then active.failed = {} end -- out of the car: it may try again
-            local best, bestD
-            if Config.Interior.infoCard and not veh then
-                for v, entry2 in pairs(active.shown) do
-                    if DoesEntityExist(v) then
-                        local d = #(pos - GetEntityCoords(v))
-                        if d < range and (not bestD or d < bestD) then best, bestD = entry2, d end
+            active.near = nil
+            -- F on a bay car: key scripts lock 'parked' cars, so don't fight the door: drive it out right away
+            local trying = not veh and GetVehiclePedIsTryingToEnter(ped) or 0
+            local tryE = trying ~= 0 and active.shown[trying]
+            if tryE and not Menu.busy then
+                driveOut(tryE)
+            else
+                local best, bestD
+                if not veh then
+                    for v, entry2 in pairs(active.shown) do
+                        if DoesEntityExist(v) then
+                            local d = #(pos - GetEntityCoords(v))
+                            if d < range and (not bestD or d < bestD) then best, bestD = entry2, d end
+                        end
                     end
                 end
+                if best then
+                    active.mode, active.near = 'near', best
+                    if Config.Interior.infoCard then show('card' .. best.id, card(best, 'near'))
+                    else show('near' .. best.id, ('[%s] %s'):format(Config.Interact.keybind, T('interior_get_in')), 'road') end
+                else
+                    show(nil, nil)
+                end
             end
-            if best then show('card' .. best.id, card(best)) else show(nil, nil) end
         end
         -- the player fell out of the world / got moved away: take them out
         if #(pos - vec3(entry.x, entry.y, entry.z)) > 250.0 and active and not Menu.busy then
